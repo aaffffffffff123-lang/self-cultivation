@@ -10658,6 +10658,7 @@ if (G.tool==='brick') {
   }, true);
 
   const courses = new WeakMap();
+  const awaitingMedicineReply = new WeakSet();
   let treatment = null;
 
   const cream = new THREE.Mesh(
@@ -10893,6 +10894,11 @@ if (G.tool==='brick') {
 
     if (count < DOSES) {
       partialHeal(v, count);
+      if (awaitingMedicineReply.delete(v)) {
+        // 첫 치료에 대한 대꾸가 직전 독백에 가려지지 않게 한다.
+        BUB.until = 0;
+        speak('이제 마음이 다 풀렸니?', '', 3, true);
+      }
       popText(`회복 ${count}/${DOSES}`, p, 'pat', 28);
     } else {
       const healed = fullHeal(v);
@@ -10928,6 +10934,7 @@ if (G.tool==='brick') {
       h?.tool !== 'tissue'
     ) {
       courses.delete(v);
+      if (G.mode === 'hit') awaitingMedicineReply.add(v);
       showProgress();
     }
 
