@@ -1,6 +1,6 @@
 // Columns: English, Japanese, Simplified and Traditional Chinese. Korean source strings are also used in saved games.
 const gameMessages = {
-  "나 기르기": ["Self-Cultivation","自分を育てる","养一个自己","養一個自己"],
+  "나 기르기": ["Raising Myself","自分を育てる","养一个自己","養一個自己"],
   "캐릭터가 서 있는 화면. 누르거나 쓸어서 때리고, 달래기 모드에서는 쓰다듬습니다.": ["Your character is standing here. Tap or swipe to strike, or pet them in Care mode.","立っているキャラクターをタップ・スワイプすると攻撃。ケアモードではなでられます。","角色站在这里。轻点或滑动可攻击，切换照料模式可抚摸。","角色站在這裡。輕點或滑動可攻擊，切換照料模式可撫摸。"],
   "나를 떠올리기": ["Picture myself","自分を思い浮かべる","想象自己的模样","想像自己的模樣"],
   "외모": ["Appearance","見た目","外貌","外貌"],
@@ -600,7 +600,7 @@ const gameMessages = {
   "이미지로 저장": ["Save as image","画像で保存","保存为图片","儲存為圖片"],
   "공유하기": ["Share","共有する","分享","分享"],
   "숫자는 이 기기에만 남습니다. 「새로 기르기」를 하면 처음부터 다시 셉니다.": ["Counts stay on this device. Start fresh resets them.","回数はこの端末にだけ残ります。「新しく育てる」で最初から数え直します。","次数仅保存在此设备。点“重新养育”将重新计数。","次數僅儲存在此裝置。點“重新養育”將重新計數。"],
-  "나 기르기 기록.png": ["Self-Cultivation record.png","自分を育てる記録.png","养育记录.png","養育記錄.png"],
+  "나 기르기 기록.png": ["Raising Myself record.png","自分を育てる記録.png","养育记录.png","養育記錄.png"],
   "사진첩이나 다운로드 폴더에 저장했습니다. 저장이 안 되면 카드 그림을 길게 눌러 주세요.": ["Saved to photos or downloads. If it didn’t save, press and hold the card.","写真またはダウンロードに保存しました。保存できない時はカードを長押ししてください。","已保存到相册或下载文件夹。如未保存，请长按卡片图片。","已儲存到相簿或下載資料夾。如未儲存，請長按卡片圖片。"],
   "이 브라우저에서는 공유가 막혀 있습니다. 「이미지로 저장」을 눌러 주세요.": ["Sharing is blocked in this browser. Choose “Save as image”.","このブラウザーでは共有できません。「画像で保存」を押してください。","此浏览器限制分享，请点“保存为图片”。","此瀏覽器限制分享，請點“儲存為圖片”。"],
   "욱…": ["Urgh…","うっ…","呃……","呃……"],
