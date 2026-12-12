@@ -496,6 +496,9 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 @media(max-height:520px){#mlHeading small{display:none}#mlHeading strong{font-size:19px;margin-top:0}}
 </style>
 
+<style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
+<script src="messages.js"></script>
+<script src="locale.js" data-game="self-cultivation"></script>
 </head>
 <body>
 <canvas id="world" aria-label="캐릭터가 서 있는 화면. 누르거나 쓸어서 때리고, 달래기 모드에서는 쓰다듬습니다."></canvas>
@@ -545,6 +548,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
     <button class="pill close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="setTitle">설정</h2>
+    <label class="game-language"><span>언어</span><select data-game-language aria-label="언어"><option value="auto">자동 선택</option><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select></label>
     <div class="row">소리<button class="switch" id="swSound" role="switch" aria-checked="true" aria-label="소리"></button></div>
     <div class="row">진동<button class="switch" id="swVibe" role="switch" aria-checked="true" aria-label="진동"></button></div>
     <div class="row">화면 흔들림<button class="switch" id="swShake" role="switch" aria-checked="true" aria-label="화면 흔들림"></button></div>
@@ -714,6 +718,7 @@ body.look-editing #ngAvoidLabel,body.ng-intro #ngAvoidLabel{visibility:hidden}
 </style>
 <section id="ngIntro" role="dialog" aria-modal="true" aria-labelledby="ngNameHeading" hidden>
   <div class="ng-intro-card">
+    <label class="game-language"><span>언어</span><select data-game-language aria-label="언어"><option value="auto">자동 선택</option><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select></label>
     <form id="ngNameForm" autocomplete="off">
       <h1 id="ngNameHeading">내 이름은?</h1>
       <label for="ngNameInput">이름</label>
@@ -728,7 +733,7 @@ body.look-editing #ngAvoidLabel,body.ng-intro #ngAvoidLabel{visibility:hidden}
       <button id="ngRestart" class="btn" type="button">새로 기르기</button>
     </div>
     <div id="ngReveal" hidden>
-      <p class="ng-kicker" id="ngIdentity"></p>
+      <p class="ng-kicker" id="ngIdentity" data-verbatim></p>
       <h1 id="ngGameTitle">나 기르기</h1>
       <p class="ng-sub">나를.</p>
       <button id="ngPlay" class="btn" type="button">기르기</button>
@@ -772,7 +777,7 @@ body.look-editing #ngAvoidLabel,body.ng-intro #ngAvoidLabel{visibility:hidden}
 <script>
 // Display failures rather than leaving a blank canvas. No camera/microphone/motion permission is requested.
 window.__bootGuard={lost:false,ready:false,failed:false};
-window.showGameError=function(title,detail){const box=document.getElementById('fallback');box.style.display='flex';document.getElementById('fallbackTitle').textContent=title;document.getElementById('fallbackDetail').textContent=detail||'';document.getElementById('retryGame').hidden=false;};
+window.showGameError=function(title,detail){const box=document.getElementById('fallback');box.style.display='flex';GameLocale.text(document.getElementById('fallbackTitle'), title);GameLocale.text(document.getElementById('fallbackDetail'), detail||'');document.getElementById('retryGame').hidden=false;};
 document.getElementById('retryGame').onclick=()=>location.reload();
 // 오락실 얼굴 버튼: 편집기·설정창이 떠 있으면 닫기 버튼과 겹치므로 숨긴다.
 // 게임 중에 누르면 새 탭으로 열어서 하던 판이 날아가지 않게 한다. (바퀴벌레 게임과 같은 방식)
@@ -804,6 +809,7 @@ addEventListener('unhandledrejection', e => {
   );
 });
 </script>
+<script>GameLocale.localize(document.documentElement);</script>
 <script id="gameSource" type="text/plain">
 'use strict';
 /* ================= 효과음: 전부 WebAudio로 합성 ================= */
@@ -3535,7 +3541,7 @@ const POP_COLORS = { jab: '#ffd23f', hook: '#ffd23f', upper: '#ff3b3b', chop: '#
 function popText(text, worldPos, kind, size = 44) {
   const [x, y] = toScreen(worldPos);
   const el = document.createElement('div');
-  el.className = 'pop'; el.textContent = text;
+  el.className = 'pop'; GameLocale.text(el, text);
   el.style.left = (x + rnd(-40, 40)) + 'px'; el.style.top = (y + rnd(-50, -10)) + 'px';
   el.style.fontSize = size + 'px'; el.style.color = POP_COLORS[kind] || '#fff';
   el.style.setProperty('--r', rnd(-16, 16) + 'deg');
@@ -3640,7 +3646,7 @@ const BUB_CFG = {
 };
 
 function bubbleSeconds(text, dur = 0, kind = '') {
-  const n = Array.from(String(text)).length;
+  const n = Array.from(customCharacterLines.includes(text) ? text : GameLocale.translate(String(text))).length;
   const short = LINES.ouch.includes(String(text));
 
   const minimum = short
@@ -3685,7 +3691,7 @@ function say(text, dur = 1.8, kind = '') {
     until: now + 1000
   });
 
-  bubble.textContent = text;
+  GameLocale.text(bubble, text, customCharacterLines.includes(text));
   bubble.className =
     'bubble show' + (kind ? ' ' + kind : '');
 
@@ -4195,14 +4201,14 @@ function talkBand() {
   if (!bandProbe) {
     bandProbe = document.createElement('div');
     bandProbe.setAttribute('aria-hidden', 'true');
-    bandProbe.innerHTML = '<span></span>';
+    GameLocale.html(bandProbe, '<span></span>');
     $('.dock').append(bandProbe);
   }
   let tall = 0;
   for (const [long, text] of bandSamples()) {
     bandProbe.className = 'player-bubble' + (long ? ' long' : '');
     bandProbe.style.cssText = 'position:absolute;left:0;right:auto;top:0;bottom:auto;visibility:hidden;animation:none';
-    bandProbe.firstChild.textContent = text;
+    GameLocale.text(bandProbe.firstChild, text);
     tall = Math.max(tall, bandProbe.getBoundingClientRect().height);
   }
   bandProbe.className = '';
@@ -5524,7 +5530,7 @@ function planePoint(cx, cy, z) {
 function chargeEl(x, y) {
   const el = document.createElement('div'); el.className = 'charge';
   el.style.left = clamp(x + 80, 40, innerWidth - 40) + 'px'; el.style.top = (y + 30) + 'px';
-  el.innerHTML = '<svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" fill="#fffdf4" stroke="#1f2a5c" stroke-width="7"/><circle id="cr" cx="37" cy="37" r="30" fill="none" stroke="#ff3b3b" stroke-width="7" stroke-dasharray="188.5" stroke-dashoffset="188.5" stroke-linecap="round"/></svg>';
+  GameLocale.html(el, '<svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="30" fill="#fffdf4" stroke="#1f2a5c" stroke-width="7"/><circle id="cr" cx="37" cy="37" r="30" fill="none" stroke="#ff3b3b" stroke-width="7" stroke-dasharray="188.5" stroke-dashoffset="188.5" stroke-linecap="round"/></svg>');
   fxLayer.appendChild(el); return el;
 }
 function updateGrab(dt) {
@@ -5650,25 +5656,26 @@ function nextCareLine(group,opening=false){
 const CareVoice=(()=>{
   let speech=null,utterance=null,voices=[],serial=0,watch=0;
   try{speech=window.speechSynthesis||null;}catch(e){}
-  function refresh(){try{voices=speech?speech.getVoices().filter(v=>/^ko(?:[-_]|$)/i.test(v.lang)):[];}catch(e){voices=[];}}
+  function refresh(){try{voices=speech?GameLocale.voices(speech.getVoices()):[];}catch(e){voices=[];}}
   if(speech){refresh();speech.addEventListener?.('voiceschanged',()=>{refresh();});}
   function stop(){serial++;clearTimeout(watch);if(utterance&&speech)try{speech.cancel();}catch(e){}utterance=null;}
   function say(text){
     stop();if(!PREF.sound||!PREF.careVoice||!speech||typeof SpeechSynthesisUtterance==='undefined')return false;
     refresh();if(!voices.length)return false; // Never substitute an English voice for Korean.
     const id=serial;try{
-      const u=utterance=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.voice=voices.find(v=>v.localService)||voices[0];u.rate=.83;u.pitch=1;u.volume=.68;
+      const u=utterance=new SpeechSynthesisUtterance(GameLocale.translate(text));u.lang=GameLocale.speechTag;u.voice=voices.find(v=>v.localService)||voices[0];u.rate=.83;u.pitch=1;u.volume=.68;
       u.onend=u.onerror=()=>{if(id===serial){clearTimeout(watch);utterance=null;}};
       speech.speak(u);watch=setTimeout(()=>{if(id===serial)stop();},18000);return true;
     }catch(e){utterance=null;return false;}
   }
+  window.addEventListener('game-language',stop);
   return {say,stop,isSpeaking:()=>!!utterance,available:()=>{refresh();return voices.length>0;}};
 })();
 function careSay(group='comfort',force=false){
   if(G.mode!=='care'||G.editing||!G.v||!['stand','hug'].includes(G.v.state))return;
   if(!force && (G.time-(G.careLastVoice??-100)<3.4 || (G.react && (!G.react.fired || G.v.mouth.talk>0))))return;
   const text=nextCareLine(group,force);if(!text)return;rememberDialogue('player',text);G.careLastVoice=G.time;G.lastCareLine={text,t:G.time};G.careCaptionUntil=G.time+Math.max(3.8,text.length*.16+1);
-  const box=$('#careCaption');box.hidden=false;$('#careCaptionText').textContent=text;window.__SC_ROOM_UI_V1?.hideHelp();
+  const box=$('#careCaption');box.hidden=false;GameLocale.text($('#careCaptionText'), text);window.__SC_ROOM_UI_V1?.hideHelp();
   CareVoice.say(text);G.lastAct=G.time;G.lastSay=G.time;
   // The character does not lip-sync the player's words; it answers afterwards in its own bubble.
   G.v.mouth.talk=0;
@@ -6197,7 +6204,7 @@ const HINTS = {
   bandage: '다친 곳을 누르면 반창고를 붙입니다'
 };
 function setHint() {
-  $('#hint').innerHTML = G.mode === 'hit' ? (HINTS[G.tool]||HINTS.tool) : (HINTS[G.care==='hand'?'carehand':G.care]||HINTS.carehand);
+  GameLocale.html($('#hint'), G.mode === 'hit' ? (HINTS[G.tool]||HINTS.tool) : (HINTS[G.care==='hand'?'carehand':G.care]||HINTS.carehand));
 
   setTimeout(fit,0);
 }
@@ -6284,12 +6291,12 @@ $('#saveCrimes').addEventListener('click', () => {
 
   clearTimeout(characterSaveTimer);
 
-  button.textContent = saved
+  GameLocale.text(button, saved
     ? `추가 대사 ${customCharacterLines.length}개 저장됨`
-    : '저장 불가 · 이번 실행에만 적용';
+    : '저장 불가 · 이번 실행에만 적용');
 
   characterSaveTimer = setTimeout(() => {
-    button.textContent = '대사 저장';
+    GameLocale.text(button, '대사 저장');
   }, saved ? 1400 : 3500);
 });
 
@@ -7886,7 +7893,7 @@ const Slapstick = (() => {
     const g=G.ptr.grab={kind:'ankle',info,vel:m.vel,x0:event.clientX,y0:event.clientY};
     G.ptr.kind='grab';v._slapMotion=m;v.state='slap-held';v.stateT=0;
     G.lastAct=G.time;v.fear=Math.max(v.fear,.35);SFX.whoosh(0,true);hideSocialHands();
-    $('#hint').textContent='몸을 좌우로 크게 쓸어 내려치기 · 가만히 들면 대롱대롱 · 손을 떼면 놓기';
+    GameLocale.text($('#hint'), '몸을 좌우로 크게 쓸어 내려치기 · 가만히 들면 대롱대롱 · 손을 떼면 놓기');
     return true;
   }
   const oldGrab=startGrab;
@@ -8085,8 +8092,8 @@ const Slapstick = (() => {
 
   // Existing buttons were bound before this block, so bind only the new button.
   const hitTools=$('#hitTools'),chairButton=document.createElement('button');
-  chairButton.className='tool';chairButton.dataset.tool='chair';chairButton.setAttribute('aria-label','접이식 의자');
-  chairButton.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 3h24v14H12zM12 23h24v11H12z" fill="#65aeca" stroke="#1f2a5c" stroke-width="2.5"/><path d="M10 4v39m28-39v39M10 20h28M10 38h28m-25 5 4-24m18 24-4-24" fill="none" stroke="#1f2a5c" stroke-width="3" stroke-linecap="round"/></svg>의자';
+  chairButton.className='tool';chairButton.dataset.tool='chair';GameLocale.attr(chairButton, 'aria-label', '접이식 의자');
+  GameLocale.html(chairButton, '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 3h24v14H12zM12 23h24v11H12z" fill="#65aeca" stroke="#1f2a5c" stroke-width="2.5"/><path d="M10 4v39m28-39v39M10 20h28M10 38h28m-25 5 4-24m18 24-4-24" fill="none" stroke="#1f2a5c" stroke-width="3" stroke-linecap="round"/></svg>의자');
   hitTools.append(chairButton);
   chairButton.addEventListener('click',()=>{
     SFX.unlock();cancelPointer();clearAttacks();G.tool='chair';G.equipTime=G.time;
@@ -8114,7 +8121,7 @@ const APPEAR=(()=>{
     }))};
 })();
 function persistAppearance(){try{localStorage.setItem(APPEAR_KEY,JSON.stringify(APPEAR));return true;}catch(e){return false;}}
-function refreshAppearanceButton(){const b=$('#appearanceBtn');b.classList.remove('locked');b.title='나를 떠올리기';}
+function refreshAppearanceButton(){const b=$('#appearanceBtn');b.classList.remove('locked');GameLocale.attr(b, 'title', '나를 떠올리기');}
 const LOOK_TABS=[['face','얼굴'],['hair','머리'],['eyes','눈·눈썹'],['nose','코·귀'],['mouth','입'],['extras','안경·수염'],['clothes','옷·체형'],['saved','보관함']];
 const LOOK_TAB_ICON={face:'face',hair:'hair',eyes:'eyes',nose:'nose',mouth:'mouth',extras:'glasses',clothes:'clothes',saved:'saved'};
 /* 직접 그린 벡터 아이콘. 외부 이미지/게임 에셋을 사용하지 않는다. */
@@ -8169,11 +8176,11 @@ function lookIcon(kind,value='',L=LOOK_DEFAULT){
 const AppearanceEditor=(()=>{
   const E={isOpen:false,draft:null,model:null,scene:null,camera:null,tab:'face',yaw:0,full:false,expression:'neutral',history:[],at:0,dirty:false,time:0,w:0,h:0,drag:null};
   let statusTimer=0;
-  const status=t=>{const el=$('#lookStatus');el.textContent=t;clearTimeout(statusTimer);el.classList.toggle('show',!!t&&!t.startsWith('적용 전까지')&&!t.startsWith('적용하면 게임'));statusTimer=setTimeout(()=>el.classList.remove('show'),3200);};
+  const status=t=>{const el=$('#lookStatus');GameLocale.text(el, t);clearTimeout(statusTimer);el.classList.toggle('show',!!t&&!t.startsWith('적용 전까지')&&!t.startsWith('적용하면 게임'));statusTimer=setTimeout(()=>el.classList.remove('show'),3200);};
   const savedSettings=$('#lookSaveSettings'),nameField=$('#lookNameField');
   function updateRangeFill(){ $('#lookControls').querySelectorAll('input[type=range]').forEach(input=>{const p=(Number(input.value)-Number(input.min))/(Number(input.max)-Number(input.min))*100;input.style.setProperty('--range-fill',clamp(p,0,100)+'%');}); }
   function setExpressionMenu(open){$('#lookExpressions').hidden=!open;$('#lookExpressionToggle').setAttribute('aria-expanded',String(open));}
-  function expandPreview(expanded){$('#lookModal').classList.toggle('look-preview-expanded',expanded);const b=$('#lookExpand');b.textContent=expanded?'편집':'크게';b.setAttribute('aria-pressed',String(expanded));b.setAttribute('aria-label',expanded?'크게 보기를 닫고 외모 편집으로 돌아가기':'미리보기 크게 보기');setExpressionMenu(false);requestAnimationFrame(resize);}
+  function expandPreview(expanded){$('#lookModal').classList.toggle('look-preview-expanded',expanded);const b=$('#lookExpand');GameLocale.text(b, expanded?'편집':'크게');b.setAttribute('aria-pressed',String(expanded));GameLocale.attr(b, 'aria-label', expanded?'크게 보기를 닫고 외모 편집으로 돌아가기':'미리보기 크게 보기');setExpressionMenu(false);requestAnimationFrame(resize);}
   function syncVisualViewport(){
     if(!E.isOpen)return;
     const vv=window.visualViewport,h=vv?vv.height:innerHeight,modal=$('#lookModal');
@@ -8198,7 +8205,7 @@ const AppearanceEditor=(()=>{
   function valueLabel(k,v){if(['eyeTilt','browTilt'].includes(k))return `${Math.round(v*180/Math.PI)}°`;if(['eyeY','noseY','mouthY','browY','moleX','moleY','glassY'].includes(k))return Math.round(v*100);if(['eyeGap','browGap'].includes(k))return Math.round(v*100);return `${Math.round(v*100)}%`;}
   function sliders(items,heading='세부 조절'){return `<section class="look-section"><h3>${heading}</h3><div class="look-sliders">${items.map(([k,title])=>{const [min,max,step]=LOOK_RANGES[k];return `<div class="look-slider"><label class="look-slider-name" for="look-range-${k}">${title}</label><button class="look-step" data-look-step="${k}" data-delta="-1" aria-label="${title} 줄이기">−</button><div class="look-slider-track"><input id="look-range-${k}" data-look-range="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${E.draft[k]}" aria-label="${title}"><span class="look-slider-grab" data-look-grab="${k}"></span></div><button class="look-step" data-look-step="${k}" data-delta="1" aria-label="${title} 늘리기">+</button><output id="look-out-${k}" for="look-range-${k}">${valueLabel(k,E.draft[k])}</output></div>`;}).join('')}</div></section>`;}
   function check(k,title){return `<label class="look-check"><input type="checkbox" data-look-check="${k}" ${E.draft[k]?'checked':''}>${title}</label>`;}
-  function renderTabs(){ $('#lookTabs').innerHTML=LOOK_TABS.map(([id,label])=>`<button class="look-tab" role="tab" id="look-tab-${id}" aria-controls="lookControls" aria-selected="${id===E.tab}" tabindex="${id===E.tab?0:-1}" data-look-tab="${id}">${lookIcon(LOOK_TAB_ICON[id]||id,id==='hair'?'part':'',E.draft)}<span>${label}</span></button>`).join(''); }
+  function renderTabs(){ GameLocale.html($('#lookTabs'), LOOK_TABS.map(([id,label])=>`<button class="look-tab" role="tab" id="look-tab-${id}" aria-controls="lookControls" aria-selected="${id===E.tab}" tabindex="${id===E.tab?0:-1}" data-look-tab="${id}">${lookIcon(LOOK_TAB_ICON[id]||id,id==='hair'?'part':'',E.draft)}<span>${label}</span></button>`).join('')); }
   function renderControls(){
     const el=$('#lookControls'),scroll=el.scrollTop;const L=E.draft;let s='';
     const intro=(h,n)=>`<h3 class="look-section-label">${h}</h3><p class="look-section-note">${n}</p>`;
@@ -8222,11 +8229,11 @@ const AppearanceEditor=(()=>{
           :'')
         +sliders([['bodyH','키'],['bodyW','체형 너비']]);
     }
-    if(E.tab==='saved')s=intro('내 외모 보관함','「보관하기」를 누르면 지금 외모가 이 기기에 저장됩니다.')+'<div id="lookSaveSlot"></div>'+`<p class="look-infotag">${APPEAR.presets.length} / 12 보관 중 · 카드 선택으로 불러오기</p>`+(APPEAR.presets.length?`<div class="look-presets">${APPEAR.presets.map(p=>`<div class="look-preset"><button class="look-preset-load" data-look-load="${esc(p.id)}" aria-label="${esc(p.name)} 불러오기">${p.thumb?`<img src="${p.thumb}" alt="${esc(p.name)} 외모" width="160" height="160">`:lookIcon('face',p.look.faceShape,p.look)}<span>${esc(p.name)}</span></button><button class="look-preset-delete" data-look-delete="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">×</button></div>`).join('')}</div>`:`<div class="look-empty">${lookIcon('saved')}<br>아직 보관한 외모가 없어요.<br>마음에 드는 얼굴을 만든 뒤<br><b>「보관하기」</b>를 눌러 주세요.</div>`);
-    $('#lookSaveParking').append(savedSettings);$('#lookNameParking').append(nameField);el.innerHTML=s;el.dataset.tab=E.tab;if(E.tab==='clothes')$('#lookNameSlot').append(nameField);if(E.tab==='saved')$('#lookSaveSlot').append(savedSettings);el.setAttribute('aria-labelledby','look-tab-'+E.tab);el.scrollTop=scroll;updateRangeFill();
+    if(E.tab==='saved')s=intro('내 외모 보관함','「보관하기」를 누르면 지금 외모가 이 기기에 저장됩니다.')+'<div id="lookSaveSlot"></div>'+`<p class="look-infotag">${APPEAR.presets.length} / 12 보관 중 · 카드 선택으로 불러오기</p>`+(APPEAR.presets.length?`<div class="look-presets">${APPEAR.presets.map(p=>`<div class="look-preset"><button class="look-preset-load" data-look-load="${esc(p.id)}" aria-label="${esc(p.name)} 불러오기">${p.thumb?`<img src="${p.thumb}" alt="${esc(p.name)} 외모" width="160" height="160">`:lookIcon('face',p.look.faceShape,p.look)}<span data-verbatim>${esc(p.name)}</span></button><button class="look-preset-delete" data-look-delete="${esc(p.id)}" aria-label="${esc(p.name)} 삭제">×</button></div>`).join('')}</div>`:`<div class="look-empty">${lookIcon('saved')}<br>아직 보관한 외모가 없어요.<br>마음에 드는 얼굴을 만든 뒤<br><b>「보관하기」</b>를 눌러 주세요.</div>`);
+    $('#lookSaveParking').append(savedSettings);$('#lookNameParking').append(nameField);GameLocale.html(el, s);el.dataset.tab=E.tab;if(E.tab==='clothes')$('#lookNameSlot').append(nameField);if(E.tab==='saved')$('#lookSaveSlot').append(savedSettings);el.setAttribute('aria-labelledby','look-tab-'+E.tab);el.scrollTop=scroll;updateRangeFill();
   }
   function selectTab(id){if(!LOOK_TABS.some(t=>t[0]===id))return;const was=E.tab;E.tab=id;setExpressionMenu(false);renderTabs();renderControls();$('#lookControls').scrollTop=0;$('#look-tab-'+id).scrollIntoView({block:'nearest',inline:'nearest'});if(id==='clothes'){E.full=true;}else if(was==='clothes'&&id!=='saved'){E.full=false;}syncZoom();resize();}
-  function syncZoom(){const b=$('#lookZoom');b.textContent=E.full?'얼굴':'전신';b.setAttribute('aria-pressed',E.full);b.setAttribute('aria-label',E.full?'얼굴만 보기':'전신 보기');}
+  function syncZoom(){const b=$('#lookZoom');GameLocale.text(b, E.full?'얼굴':'전신');b.setAttribute('aria-pressed',E.full);GameLocale.attr(b, 'aria-label', E.full?'얼굴만 보기':'전신 보기');}
   function initScene(){
     if(E.scene)return;
     E.scene=new THREE.Scene();E.scene.background=col('#d6f2e9');
@@ -8383,11 +8390,11 @@ const AppearanceEditor=(()=>{
   $('#lookControls').addEventListener('click',e=>{
     let b=e.target.closest('[data-look-choice]');if(b){const key=b.dataset.lookChoice,value=b.dataset.value;changed(key,value);renderControls();$(`[data-look-choice="${key}"][data-value="${value}"]`)?.focus({preventScroll:true});return;}
     b=e.target.closest('[data-look-colour]');if(b){const key=b.dataset.lookColour,value=b.dataset.value;changed(key,value);renderControls();$(`[data-look-colour="${key}"][data-value="${value}"]`)?.focus({preventScroll:true});return;}
-    b=e.target.closest('[data-look-step]');if(b){const k=b.dataset.lookStep,r=LOOK_RANGES[k],v=clamp(Number((E.draft[k]+Number(b.dataset.delta)*r[2]).toFixed(4)),r[0],r[1]);changed(k,v);$('#look-range-'+k).value=v;$('#look-out-'+k).textContent=valueLabel(k,v);updateRangeFill();return;}
+    b=e.target.closest('[data-look-step]');if(b){const k=b.dataset.lookStep,r=LOOK_RANGES[k],v=clamp(Number((E.draft[k]+Number(b.dataset.delta)*r[2]).toFixed(4)),r[0],r[1]);changed(k,v);$('#look-range-'+k).value=v;GameLocale.text($('#look-out-'+k), valueLabel(k,v));updateRangeFill();return;}
     b=e.target.closest('[data-look-load]');if(b){const p=APPEAR.presets.find(x=>x.id===b.dataset.lookLoad);if(p){replaceDraft(p.look);status('불러왔어요. 「이게 바로 나야!」을 누르면 바뀝니다.');SFX.pop();}return;}
-    b=e.target.closest('[data-look-delete]');if(b){const p=APPEAR.presets.find(x=>x.id===b.dataset.lookDelete);if(p&&confirm(`「${p.name}」 외모를 보관함에서 삭제할까요?`)){APPEAR.presets=APPEAR.presets.filter(x=>x!==p);const ok=persistAppearance();renderControls();status(ok?'보관함에서 삭제했어요.':'현재 보관함에서 삭제했어요. 브라우저 저장은 차단되어 있어요.');}}
+    b=e.target.closest('[data-look-delete]');if(b){const p=APPEAR.presets.find(x=>x.id===b.dataset.lookDelete);if(p&&confirm(GameLocale.translate(`「${p.name}」 외모를 보관함에서 삭제할까요?`))){APPEAR.presets=APPEAR.presets.filter(x=>x!==p);const ok=persistAppearance();renderControls();status(ok?'보관함에서 삭제했어요.':'현재 보관함에서 삭제했어요. 브라우저 저장은 차단되어 있어요.');}}
   });
-  $('#lookControls').addEventListener('input',e=>{const k=e.target.dataset.lookRange;if(!k)return;changed(k,Number(e.target.value),false);$('#look-out-'+k).textContent=valueLabel(k,E.draft[k]);updateRangeFill();});
+  $('#lookControls').addEventListener('input',e=>{const k=e.target.dataset.lookRange;if(!k)return;changed(k,Number(e.target.value),false);GameLocale.text($('#look-out-'+k), valueLabel(k,E.draft[k]));updateRangeFill();});
   // 슬라이더: 손가락이 가로로 움직인 게 확인된 뒤에만 값이 바뀐다.
   // 세로로 그으면 브라우저가 목록을 스크롤하고, 그냥 누르기만 하면 아무 일도 없다.
   (()=>{
@@ -8398,7 +8405,7 @@ const AppearanceEditor=(()=>{
       if(E.draft[k]===v)return;
       changed(k,v,false);
       const el=$('#look-range-'+k);if(el)el.value=v;
-      const o=$('#look-out-'+k);if(o)o.textContent=valueLabel(k,v);
+      const o=$('#look-out-'+k);if(o)GameLocale.text(o, valueLabel(k,v));
       updateRangeFill();
     };
     $('#lookControls').addEventListener('pointerdown',e=>{
@@ -8992,7 +8999,7 @@ window.__api=Object.assign(window.__api,{queueCareReply,flipHandTarget,startSoci
     const out = oldHint.apply(this, arguments);
     if (G.mode === 'hit' && G.tool === 'rope') {
       const hint = $('.hint');
-      if (hint) hint.textContent = '캐릭터를 누르면 목에 걸기 · 누른 채 드래그하면 더 세게 당기기 · 놓으면 풀기';
+      if (hint) GameLocale.text(hint, '캐릭터를 누르면 목에 걸기 · 누른 채 드래그하면 더 세게 당기기 · 놓으면 풀기');
     }
     return out;
   };
@@ -9648,19 +9655,19 @@ if (G.tool==='brick') {
 
   /* Controls: text + colour, not colour alone. Phone buttons keep usable widths. */
   const brickButton=document.createElement('button');brickButton.type='button';brickButton.className='tool';brickButton.dataset.tool='brick';
-  brickButton.innerHTML='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="m5 17 26-8 13 9-26 9z" fill="#d27b50" stroke="#1f2a5c" stroke-width="2.4"/><path d="M5 17v17l13 10V27m0 17 26-9V18L18 27" fill="#a95135" stroke="#1f2a5c" stroke-width="2.4"/><path d="m14 18 4-1m4-2 4-1m4-2 4-1" stroke="#56342a" stroke-width="4" stroke-linecap="round"/></svg>벽돌';
+  GameLocale.html(brickButton, '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="m5 17 26-8 13 9-26 9z" fill="#d27b50" stroke="#1f2a5c" stroke-width="2.4"/><path d="M5 17v17l13 10V27m0 17 26-9V18L18 27" fill="#a95135" stroke="#1f2a5c" stroke-width="2.4"/><path d="m14 18 4-1m4-2 4-1m4-2 4-1" stroke="#56342a" stroke-width="4" stroke-linecap="round"/></svg>벽돌');
   $('#hitTools').append(brickButton);
   brickButton.addEventListener('click',()=>{SFX.unlock();cancelPointer();clearAttacks();G.tool='brick';G.equipTime=G.time;$$('[data-tool]').forEach(b=>b.classList.toggle('on',b===brickButton));SFX.pop();setHint();});
   const badges={chair:'↕ ↔ 직접 스윙',bat:'꾹 · 풀차지',rope:'꾹 · 당기기',brick:'조준 · 던지기'};
   for(const b of $$('#hitTools [data-tool]')){
-    const text=badges[b.dataset.tool],small=document.createElement('small');small.className='impact-skill';small.textContent=text||' ';b.append(small);
-    if(text){b.classList.add('impact-special');b.setAttribute('aria-label',b.textContent.trim());b.title=text;}
+    const text=badges[b.dataset.tool],small=document.createElement('small');small.className='impact-skill';GameLocale.text(small, text||' ');b.append(small);
+    if(text){b.classList.add('impact-special');GameLocale.attr(b, 'aria-label', GameLocale.source(b).trim());GameLocale.attr(b, 'title', text);}
   }
   HINTS.chair='누른 채 의자 들기 · 움직여 조준<br><b class="impact-key">아래로 쓸고 놓기: 내려찍기</b> · <b class="impact-key">좌우로 쓸고 놓기: 후려치기</b>';
   HINTS.brick='누른 채 조준 · <b class="impact-key">손을 놓으면 벽돌 던지기</b>';
   HINTS.bat='톡: 일반 스윙 · <b class="impact-key">꾹 눌러 FULL → 놓기: 장외 홈런</b>';
   const oldHint=setHint;
-  setHint=function(...args){const r=oldHint(...args);if(G.mode==='hit'&&G.tool==='rope')$('#hint').innerHTML='캐릭터 누르기 · <b class="impact-key">드래그: 목 전용 당기기</b> · 놓으면 풀기';return r;};
+  setHint=function(...args){const r=oldHint(...args);if(G.mode==='hit'&&G.tool==='rope')GameLocale.html($('#hint'), '캐릭터 누르기 · <b class="impact-key">드래그: 목 전용 당기기</b> · 놓으면 풀기');return r;};
   const css=document.createElement('style');css.textContent=`
     #hitTools{grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:3px}
     #hitTools .tool{min-height:79px;justify-content:flex-start;padding:4px 1px}
@@ -9816,7 +9823,7 @@ if (G.tool==='brick') {
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   el.setAttribute('aria-atomic', 'true');
-  el.innerHTML = '<span></span>';
+  GameLocale.html(el, '<span></span>');
   dock.append(el);
 
   const text = el.querySelector('span');
@@ -9864,7 +9871,7 @@ if (G.tool==='brick') {
     clearTimeout(timer);
     nextAt = now + ms + GAP_MS;
     lastLine = line;rememberDialogue('player',line);
-    text.textContent = line;
+    GameLocale.text(text, line);
     el.classList.toggle('long', line.length > 16);
     el.hidden = false;
     window.__SC_ROOM_UI_V1?.hideHelp();  // 같은 띠를 쓰는 안내문은 내 말이 뜨면 비킨다.
@@ -10451,8 +10458,8 @@ if (G.tool==='brick') {
   const sheet = settings.querySelector('.sheet');
   sheet.insertBefore(appearance, sheet.querySelector('.row'));
 
-  appearance.querySelector('.label').textContent = '나를 다시 떠올리기';
-  appearance.setAttribute('aria-label', '나를 다시 떠올리기');
+  GameLocale.text(appearance.querySelector('.label'), '나를 다시 떠올리기');
+  GameLocale.attr(appearance, 'aria-label', '나를 다시 떠올리기');
 
   // 외모 편집기를 열기 전에 설정창부터 닫는다.
   appearance.addEventListener('click', () => {
@@ -10500,7 +10507,7 @@ if (G.tool==='brick') {
       document.querySelector('.modal:not([hidden])')
     ) return false;
 
-    if (!hint.textContent.trim()) return false;
+    if (!GameLocale.source(hint).trim()) return false;
 
     hint.classList.add('help-shown');
     timer = setTimeout(hideHelp, 4000);
@@ -10681,7 +10688,7 @@ if (G.tool==='brick') {
   function showProgress() {
     const n = G.v ? (courses.get(G.v) || 0) : 0;
     progress.hidden = n === 0;
-    progress.textContent = `${n}/${DOSES}`;
+    GameLocale.text(progress, `${n}/${DOSES}`);
   }
 
   function cancelTreatment() {
@@ -11564,10 +11571,10 @@ HINTS.tissue =
 const marshmallowButton = $('[data-tool="tissue"]');
 
 if (marshmallowButton) {
-  marshmallowButton.setAttribute('aria-label', '마시멜로');
-  marshmallowButton.title = HINTS.tissue;
+  GameLocale.attr(marshmallowButton, 'aria-label', '마시멜로');
+  GameLocale.attr(marshmallowButton, 'title', HINTS.tissue);
 
-  marshmallowButton.innerHTML = `
+  GameLocale.html(marshmallowButton, `
     <svg viewBox="0 0 48 48" aria-hidden="true">
       <path
         d="M23 29h4v15h-4z"
@@ -11591,7 +11598,7 @@ if (marshmallowButton) {
       />
     </svg>
     <span>마시멜로</span>
-  `;
+  `);
 }
 
 /* FINAL_UI — 도구 배치·내 말풍선 띠의 최종 스타일. 예전 패치 세 개(격자/스크롤/스크롤 고정)가 서로 덮어쓰던 것을 이 한곳으로 모았다. */
@@ -11709,7 +11716,7 @@ const ngHelpState=new WeakMap();
 function ngSetItemHelp(el,text,force=false){
   let a=ngHelpState.get(el);
   if(!a){
-    el.innerHTML='<span class="ng-help-icon" aria-hidden="true">ⓘ</span><div class="ng-help-viewport" tabindex="0"><span class="ng-help-text"></span></div>';
+    GameLocale.html(el, '<span class="ng-help-icon" aria-hidden="true">ⓘ</span><div class="ng-help-viewport" tabindex="0"><span class="ng-help-text"></span></div>');
     a={view:el.querySelector('.ng-help-viewport'),span:el.querySelector('.ng-help-text'),animation:null,text:'',width:-1,raf:0};ngHelpState.set(el,a);
     const pause=()=>{if(a.animation)a.animation.playState==='paused'?a.animation.play():a.animation.pause();};
     a.view.addEventListener('click',pause);a.view.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();pause();}});
@@ -11738,7 +11745,7 @@ function ngSetItemHelp(el,text,force=false){
     :'<span class="ng-help-note">'+esc(x)+'</span>').join('');
   const plain=parts.map(x=>Array.isArray(x)?x[0]+' → '+x[1]:x).join(' · ');
   if(a.html===html&&!force)return;
-  a.html=html;a.text=plain;a.span.innerHTML=html;el.setAttribute('aria-label',plain);a.view.setAttribute('aria-label',plain);
+  a.html=html;a.text=plain;GameLocale.html(a.span, html);GameLocale.attr(el, 'aria-label', plain);GameLocale.attr(a.view, 'aria-label', plain);
   el.classList.remove('changed');requestAnimationFrame(()=>el.classList.add('changed'));a.measure();
 }
 let ngHugArms=null;
@@ -11829,7 +11836,7 @@ function ngPoseHug(v,dt){
     intro.setAttribute('aria-labelledby','ngNameHeading');
     let saved='';try{saved=JSON.parse(localStorage.getItem(NAME_KEY)||'null')?.name||'';}catch(_){}
     nameInput.value=normName(saved||G.v?.look.name||'');
-    $('#ngNameNext').disabled=false;$('#ngNameNext').textContent='나를 떠올리기';
+    $('#ngNameNext').disabled=false;GameLocale.text($('#ngNameNext'), '나를 떠올리기');
     clearDialogue();if(G.v){G.v.state='stand';G.v.stateT=0;G.v.root.position.set(0,0,0);}
     $('#ngNameHeading').setAttribute('tabindex','-1');$('#ngNameHeading').focus({preventScroll:true});
   }
@@ -11838,9 +11845,9 @@ function ngPoseHug(v,dt){
     const name=normName(nameInput.value)||'나';
     G.v.applyLook({...G.v.look,name});APPEAR.look={...G.v.look};
     const saved=saveName(name)&&persistAppearance();
-    $('#ngStorageInfo').textContent=saved
+    GameLocale.text($('#ngStorageInfo'), saved
       ?'이름·외모·추가 대사는 이 브라우저에만 보관합니다. 서버 저장은 하지 않습니다.'
-      :'브라우저가 저장을 막고 있어요. 이름은 현재 화면에서만 사용하며 서버로 전송하지 않습니다.';
+      :'브라우저가 저장을 막고 있어요. 이름은 현재 화면에서만 사용하며 서버로 전송하지 않습니다.');
     introStage='appearance';intro.hidden=true;AppearanceEditor.open();
     if(!AppearanceEditor.isOpen){introStage='name';intro.hidden=false;}
   });
@@ -11876,7 +11883,7 @@ function ngPoseHug(v,dt){
   const modes=$('.modes');
   for(const [mode,label] of [['feed','나 먹이기'],['wash','나 씻기기']]){
     const b=document.createElement('button');b.className='mode';b.dataset.mode=mode;
-    b.textContent=label;b.setAttribute('aria-pressed','false');modes.append(b);
+    GameLocale.text(b, label);b.setAttribute('aria-pressed','false');modes.append(b);
     b.addEventListener('click',()=>{
       if(G.mode===mode){showItemHelp();return;}
       cancelAux();cancelPointer();endHug();stopSocial();clearAttacks();SFX.unlock();
@@ -11886,7 +11893,7 @@ function ngPoseHug(v,dt){
   const itemHelp=document.createElement('div');itemHelp.id='ngItemHelp';itemHelp.setAttribute('role','status');
   itemHelp.setAttribute('aria-live','polite');modes.after(itemHelp);
   const auxPanel=document.createElement('div');auxPanel.id='ngAuxPanel';auxPanel.hidden=true;
-  auxPanel.innerHTML='<span class="ng-action-icon" aria-hidden="true">🚿</span><p></p><progress id="ngCleanProgress" max="1" value="0" aria-label="씻기기 진행" hidden></progress>';
+  GameLocale.html(auxPanel, '<span class="ng-action-icon" aria-hidden="true">🚿</span><p></p><progress id="ngCleanProgress" max="1" value="0" aria-label="씻기기 진행" hidden></progress>');
 
 
 
@@ -11951,7 +11958,7 @@ function ngPoseHug(v,dt){
     const arrows=[];
     for(const dir of [-1,1]){
       const b=document.createElement('button');b.className='ng-scroll-arrow';b.dataset.dir=String(dir);
-      b.textContent=dir<0?'‹':'›';b.setAttribute('aria-label',dir<0?'이전 아이템 보기':'다음 아이템 더 보기');
+      GameLocale.text(b, dir<0?'‹':'›');GameLocale.attr(b, 'aria-label', dir<0?'이전 아이템 보기':'다음 아이템 더 보기');
       b.addEventListener('click',()=>strip.scrollBy({left:dir*Math.max(120,strip.clientWidth*.65),behavior:reducedMotion?'auto':'smooth'}));
       frame.append(b);arrows.push(b);
     }
@@ -11970,10 +11977,10 @@ function ngPoseHug(v,dt){
     auxPanel.hidden=!auxMode();itemHelp.hidden=auxMode();
     for(const b of $$('.mode')){const on=b.dataset.mode===G.mode;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));}
     if(auxMode()){
-      auxPanel.querySelector('.ng-action-icon').textContent=G.mode==='feed'?'🍜':'🚿';
-      auxPanel.querySelector('p').innerHTML=G.mode==='feed'
+      GameLocale.text(auxPanel.querySelector('.ng-action-icon'), G.mode==='feed'?'🍜':'🚿');
+      GameLocale.html(auxPanel.querySelector('p'), G.mode==='feed'
         ?'<em class="ng-creed-lead">식사는 몸과 마음에 에너지를 채워,</em><strong class="ng-creed-punch">내면의 중심을 다시 세우는 능동적인 충전 의식</strong><em class="ng-creed-tail">입니다.</em>'
-        :'<em class="ng-creed-lead">목욕은 마음의 찌꺼기를 씻어내고,</em><strong class="ng-creed-punch">온전한 나로 돌아가는 정화 의식</strong><em class="ng-creed-tail">입니다.</em>';
+        :'<em class="ng-creed-lead">목욕은 마음의 찌꺼기를 씻어내고,</em><strong class="ng-creed-punch">온전한 나로 돌아가는 정화 의식</strong><em class="ng-creed-tail">입니다.</em>');
       $('#ngCleanProgress').hidden=G.mode!=='wash';
     }
     frames.forEach(x=>x.sync());lastMode=G.mode;fit();
@@ -11994,10 +12001,10 @@ function ngPoseHug(v,dt){
 
   const settings=$('#settingsModal .sheet');
   const avoid=document.createElement('label');avoid.id='ngAvoidLabel';
-  avoid.innerHTML='<input type="checkbox" id="ngAvoid" aria-label="나는 회피형이야"><span>회피형</span>';
+  GameLocale.html(avoid, '<input type="checkbox" id="ngAvoid" aria-label="나는 회피형이야"><span>회피형</span>');
   $('#settingsBtn').after(avoid);
   const storage=document.createElement('p');storage.id='ngStorageInfo';
-  storage.textContent='이름·외모·추가 대사는 이 브라우저에만 보관합니다. 서버 저장은 하지 않습니다.';
+  GameLocale.text(storage, '이름·외모·추가 대사는 이 브라우저에만 보관합니다. 서버 저장은 하지 않습니다.');
 
   settings.append(storage);
   PREF.avoid=!!PREF.avoid;
@@ -12551,7 +12558,7 @@ function ngPoseHug(v,dt){
     $('#ngCleanProgress').value=v._ngWashProgress;
     if(before<1&&v._ngWashProgress>=1){
       window.__SC_HYGIENE?.wash(v,1);washFoodStains(v,1);HEAVY_WET.clear(v);v.noseBlood=v.lipBlood=v.wet=0;v.marks=[];v.faceDirty=true;
-      sparkTime=1.65;SFX.twinkle();window.__SC_RECORD?.add('wash');auxPanel.querySelector('p').textContent='반짝! 다 씻었어요.';
+      sparkTime=1.65;SFX.twinkle();window.__SC_RECORD?.add('wash');GameLocale.text(auxPanel.querySelector('p'), '반짝! 다 씻었어요.');
     }
   }
   function updateWaterDrops(dt){
@@ -12977,10 +12984,10 @@ function ngPoseHug(v,dt){
     g.textAlign = 'center';
     g.fillStyle = INK;
     g.font = '400 84px ' + DISPLAY;
-    g.fillText('나 기르기', W / 2, 152);
+    g.fillText(GameLocale.translate('나 기르기'), W / 2, 152);
     g.font = '800 27px ' + BODY;
     g.fillStyle = MUTED;
-    g.fillText('기른 기록', W / 2, 196);
+    g.fillText(GameLocale.translate('기른 기록'), W / 2, 196);
 
     // 증명사진
     const pw = 432, phh = 576, px = (W - pw) / 2, py = 222;
@@ -13032,7 +13039,7 @@ function ngPoseHug(v,dt){
       g.textAlign = 'left';
       g.fillStyle = INK;
       g.font = '800 42px ' + BODY;
-      g.fillText(label, left + 44, cy + 14);
+      g.fillText(GameLocale.translate(label), left + 44, cy + 14);
 
       g.textAlign = 'right';
       g.font = '400 62px ' + DISPLAY;
@@ -13097,19 +13104,19 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
   const btn = document.createElement('button');
   btn.id = 'recordBtn';
   btn.type = 'button';
-  btn.setAttribute('aria-label', '내역');
-  btn.title = '내역';
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#1f2a5c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+  GameLocale.attr(btn, 'aria-label', '내역');
+  GameLocale.attr(btn, 'title', '내역');
+  GameLocale.html(btn, '<svg viewBox="0 0 24 24" fill="none" stroke="#1f2a5c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
     '<rect x="3.6" y="4.2" width="16.8" height="17.6" rx="3.2" fill="#fffdf4"/>' +
     '<path d="M9.2 2.6h5.6a1.2 1.2 0 0 1 1.2 1.2v2.4H8V3.8a1.2 1.2 0 0 1 1.2-1.2Z" fill="#ffd23f"/>' +
-    '<path d="M7.8 11.6h8.4M7.8 16.2h5.4"/></svg>';
+    '<path d="M7.8 11.6h8.4M7.8 16.2h5.4"/></svg>');
   document.body.append(btn);
 
   const modal = document.createElement('div');
   modal.className = 'modal';
   modal.id = 'recordModal';
   modal.hidden = true;
-  modal.innerHTML = `
+  GameLocale.html(modal, `
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="recTitle">
     <button class="pill close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="recTitle">내역</h2>
@@ -13120,7 +13127,7 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
       <button class="btn" id="recShare" type="button" disabled>공유하기</button>
     </div>
     <p class="small" id="recNote">숫자는 이 기기에만 남습니다. 「새로 기르기」를 하면 처음부터 다시 셉니다.</p>
-  </div>`;
+  </div>`);
   document.body.append(modal);
 
   modal.addEventListener('click', e => {
@@ -13135,6 +13142,7 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
   })();
   if (!shareable) $('#recShare').hidden = true;
 
+  window.addEventListener('game-language',()=>{ if(!modal.hidden) buildCard(); });
   const nameSwitch = $('#recName');
   nameSwitch.setAttribute('aria-checked', String(showName));
   nameSwitch.addEventListener('click', () => {
@@ -13151,7 +13159,7 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
 
   function fileName() {
     const name = String((G.v && G.v.look && G.v.look.name) || '').trim();
-    return (showName && name ? name + ' ' : '') + '나 기르기 기록.png';
+    return (showName && name ? name + ' ' : '') + GameLocale.translate('나 기르기 기록.png');
   }
 
   $('#recSave').addEventListener('click', () => {
@@ -13163,7 +13171,7 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
     a.click();
     a.remove();
     const note = $('#recNote');
-    note.textContent = '사진첩이나 다운로드 폴더에 저장했습니다. 저장이 안 되면 카드 그림을 길게 눌러 주세요.';
+    GameLocale.text(note, '사진첩이나 다운로드 폴더에 저장했습니다. 저장이 안 되면 카드 그림을 길게 눌러 주세요.');
   });
 
   $('#recShare').addEventListener('click', () => {
@@ -13172,7 +13180,7 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
       const file = new File([cardBlob], fileName(), { type: 'image/png' });
       navigator.share({ files: [file] }).catch(() => { });
     } catch (e) {
-      $('#recNote').textContent = '이 브라우저에서는 공유가 막혀 있습니다. 「이미지로 저장」을 눌러 주세요.';
+      GameLocale.text($('#recNote'), '이 브라우저에서는 공유가 막혀 있습니다. 「이미지로 저장」을 눌러 주세요.');
     }
   });
 
@@ -13182,7 +13190,7 @@ body.ng-intro #recordBtn,body.look-editing #recordBtn{visibility:hidden}
     $('#recLoading').hidden = false;
     $('#recSave').disabled = true;
     $('#recShare').disabled = true;
-    $('#recNote').textContent = '숫자는 이 기기에만 남습니다. 「새로 기르기」를 하면 처음부터 다시 셉니다.';
+    GameLocale.text($('#recNote'), '숫자는 이 기기에만 남습니다. 「새로 기르기」를 하면 처음부터 다시 셉니다.');
     openModal('#recordModal');
     requestAnimationFrame(() => buildCard());
   });
@@ -13620,16 +13628,13 @@ paintSplat(p.x, clamp(p.z, -1.55, 1.55), .16, '#4e861b', .92);
 
   function paintButton(button, running, routine) {
     if (!button) return;
-    const normal = button.dataset.autoLabel || button.textContent.trim();
+    const normal = button.dataset.autoLabel || GameLocale.source(button).trim();
     button.dataset.autoLabel = normal;
     button.classList.toggle('auto-running', running);
     button.classList.remove('auto-arming');
-    button.textContent = running ? (routine.activeLabel || ('자동 ' + normal)) : normal;
-    button.setAttribute(
-      'aria-label',
-      running ? button.textContent + ' 중 · 누르면 멈춤' : normal + ' · 길게 누르면 자동'
-    );
-    button.title = running ? '한 번 누르면 자동 종료' : '길게 누르면 자동 시작';
+    GameLocale.text(button, running ? (routine.activeLabel || ('자동 ' + normal)) : normal);
+    GameLocale.attr(button, 'aria-label', running ? GameLocale.source(button) + ' 중 · 누르면 멈춤' : normal + ' · 길게 누르면 자동');
+    GameLocale.attr(button, 'title', running ? '한 번 누르면 자동 종료' : '길게 누르면 자동 시작');
   }
 
   function stop(reason = 'manual') {
@@ -13883,7 +13888,7 @@ paintSplat(p.x, clamp(p.z, -1.55, 1.55), .16, '#4e861b', .92);
       if (rig.userData.otherHand) rig.userData.otherHand.visible = false;
     }
     setHint();
-    $('#hint').innerHTML = '자동 손보기 중 · <b>나 손보기</b>를 누르면 멈춤';
+    GameLocale.html($('#hint'), '자동 손보기 중 · <b>나 손보기</b>를 누르면 멈춤');
     try {
       button.scrollIntoView({
         behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -15726,16 +15731,26 @@ function auFluids(dt) {
 /* ===== 화면 요소 (시험판에 원래 있던 것 그대로: 왁스 색 4개 · 왁스 입히기 · 손 표시 · 소리) ===== */
 const modesEl = $('.modes');
 const modeBtn = document.createElement('button');
-modeBtn.className = 'mode'; modeBtn.dataset.mode = 'malangi'; modeBtn.setAttribute('aria-pressed', 'false'); modeBtn.textContent = '나 말랑이'; modesEl.append(modeBtn);
-for (const b of modesEl.children) if (b.textContent.startsWith('나 ')) b.innerHTML = '나<br>' + b.textContent.slice(2);
+modeBtn.className = 'mode'; modeBtn.dataset.mode = 'malangi'; modeBtn.setAttribute('aria-pressed', 'false'); GameLocale.text(modeBtn, '나 말랑이'); modesEl.append(modeBtn);
+// Keep the original two-line Korean buttons and translate each mode as a whole.
+const modeLabels = Array.from(modesEl.children, button => [button, GameLocale.source(button)]);
+function updateModeLabels() {
+  for (const [button, label] of modeLabels) {
+    if (!label.startsWith('나 ')) continue;
+    if (GameLocale.language !== 'ko') GameLocale.text(button, label);
+    else button.replaceChildren('나', document.createElement('br'), label.slice(2));
+  }
+}
+updateModeLabels();
+window.addEventListener('game-language', updateModeLabels);
 const toolsEl = document.createElement('div'); toolsEl.id = 'malangiTools';
-toolsEl.innerHTML = '<div class="ml-colors" role="group" aria-label="왁스 색">' +
+GameLocale.html(toolsEl, '<div class="ml-colors" role="group" aria-label="왁스 색">' +
   WAX_COLORS.map((h, i) => `<button class="ml-color" style="--wax:${h}" data-wax="${i}" aria-label="${WAX_NAMES[i]} 왁스" aria-pressed="${i === 0}"></button>`).join('') +
   '</div><div class="ml-right"><button class="ml-small" id="mlDip">왁스 입히기</button><button class="ml-small" id="mlHands" aria-pressed="true">손 표시</button>' +
-  '<button class="ml-small" id="mlVolume" aria-label="소리 켜짐" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="ml-wave" d="M17 8.5q3 3.5 0 7M19.8 5.5q5.4 6.5 0 13"/></svg></button></div>';
+  '<button class="ml-small" id="mlVolume" aria-label="소리 켜짐" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="ml-wave" d="M17 8.5q3 3.5 0 7M19.8 5.5q5.4 6.5 0 13"/></svg></button></div>');
 $('.panel').append(toolsEl);
-const headingEl = document.createElement('div'); headingEl.id = 'mlHeading'; headingEl.innerHTML = '<strong>나 말랑이</strong>'; document.body.append(headingEl);
-const hintEl = document.createElement('div'); hintEl.id = 'mlHint'; hintEl.textContent = '꾹 누르고 · 끌어보고 · 놓아봐'; document.body.append(hintEl);
+const headingEl = document.createElement('div'); headingEl.id = 'mlHeading'; GameLocale.html(headingEl, '<strong>나 말랑이</strong>'); document.body.append(headingEl);
+const hintEl = document.createElement('div'); hintEl.id = 'mlHint'; GameLocale.text(hintEl, '꾹 누르고 · 끌어보고 · 놓아봐'); document.body.append(hintEl);
 const dipBtn = $('#mlDip'), volBtn = $('#mlVolume'), handsBtn = $('#mlHands');
 const appearanceBtn = $('#appearanceBtn'), appearanceHome = { parent: appearanceBtn.parentNode, next: appearanceBtn.nextSibling };
 function placeAppearanceButton(top) {     // 말랑이에서는 설정 버튼 옆으로 꺼내 놓고, 다른 모드에서는 본편처럼 설정 창 안에 둔다
@@ -15745,7 +15760,7 @@ function placeAppearanceButton(top) {     // 말랑이에서는 설정 버튼 �
 function syncVolumeButton() {
   const on = !!PREF.sound;
   if (volBtn.getAttribute('aria-pressed') === String(on)) return;
-  volBtn.setAttribute('aria-pressed', String(on)); volBtn.setAttribute('aria-label', on ? '소리 켜짐' : '소리 꺼짐');
+  volBtn.setAttribute('aria-pressed', String(on)); GameLocale.attr(volBtn, 'aria-label', on ? '소리 켜짐' : '소리 꺼짐');
 }
 toolsEl.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
