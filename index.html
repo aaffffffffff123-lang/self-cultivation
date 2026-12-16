@@ -3276,7 +3276,7 @@ function buildFlickHand() {
 const steelEnv=(()=>{
   const imgs=[];
   for(let i=0;i<6;i++){
-    const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+    const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d',{willReadFrequently:true});   // CPU 캔버스: GPU가 다시 떠도 그림이 남는다
     const gr=g.createLinearGradient(0,0,0,64);gr.addColorStop(0,'#dce9f4');gr.addColorStop(.4,i===3?'#566577':'#f6f8fb');gr.addColorStop(.53,'#788894');gr.addColorStop(1,'#b7c7ca');
     g.fillStyle=gr;g.fillRect(0,0,64,64);g.fillStyle='rgba(255,255,255,.93)';g.fillRect(8+i*2,2,6,48);g.fillStyle='rgba(41,53,65,.4)';g.fillRect(39,0,9,64);imgs.push(c);
   }
@@ -7201,7 +7201,8 @@ const BodyWardrobe = (() => {
     }));
     const legs=v.legs.map(leg=>({leg,mesh:leg.children.find(m=>m.isMesh&&m.userData.part==='body'),shorts:null}));
     const clothMat=mat(v.look.shirt,{roughness:.84,vertexColors:true});
-    const skirtMat=mat(v.look.pants,{roughness:.87,vertexColors:true});
+    // 자락이 다리를 따라 들리면 안쪽 면이 보인다. 안쪽도 천으로 그린다.
+    const skirtMat=mat(v.look.pants,{roughness:.87,vertexColors:true,side:THREE.DoubleSide});
     const hoodMat=mat(v.look.shirt,{roughness:.86,side:THREE.DoubleSide});
     const trimMat=mat(v.look.shirt,{roughness:.92});
     const linerMat=mat('#28303d',{roughness:1,side:THREE.DoubleSide});
@@ -7296,11 +7297,19 @@ const BodyWardrobe = (() => {
       if(l.mesh){l.mesh.material=skirted?v.skinMat:v.pantsMat;l.mesh.scale.x=l.mesh.scale.z=skirted?.82:1;}
       l.shorts.visible=skirted;
     }
+    // 원피스 자락이 들리면 안쪽이 보인다. 몸판만 양면 재질로 그린다(소매·어깨는 그대로).
+    if(kind==='dress'){
+      const d=c.dressMat||(c.dressMat=c.clothMat.clone());
+      if(d.map!==c.clothMat.map||d.side!==THREE.DoubleSide){d.map=c.clothMat.map;d.side=THREE.DoubleSide;d.needsUpdate=true;}
+      d.color.copy(c.clothMat.color);d.roughness=c.clothMat.roughness;d.vertexColors=true;
+      c.core.material=d;
+    } else c.core.material=c.clothMat;
     // Cache the UNDEFORMED arrays only on a geometry change.
     const surfaces=[c.core,...(c.skirt?[c.skirt]:[])];
     c.surfaces=surfaces.map(m=>c.surfaces.find(s=>s.m===m&&s.geo===m.geometry)||Object.assign(cacheSurface(m,m===c.core?kind:'skirt'),{geo:m.geometry}));
     if(c.dirty)deform(v);
     followAccessories(v);
+    watchScene(v);
     v.captureResources();
   }
 
@@ -7366,6 +7375,9 @@ const BodyWardrobe = (() => {
         e.strength=Math.max(d.depth*.7,d.depth+transient);
         e.shade=d.depth/.035*.30;
       }
+      // 움푹 팬 모양까지 반영한 '선 자세' 좌표는 s.rest에 둔다. 실제 정점은 drape()가 다리 자세를 보고 쓴다.
+      if(!s.rest||s.rest.length!==p.array.length)s.rest=new Float32Array(p.array.length);
+      const rest=s.rest;s.restVer=(s.restVer||0)+1;
       for(let i=0;i<p.count;i++) {
         let push=0,shade=0,crease=0;
         for(const e of s.influences) {
@@ -7373,15 +7385,357 @@ const BodyWardrobe = (() => {
           shade+=e.shade*e.w[i];crease+=e.strength*e.rim[i]*4;
         }
         const fade=s.meta[i*4+2],shift=clamp(push,-s.meta[i*4+3],.014)*fade;
-        p.setXYZ(i,b[i*3]+s.meta[i*4]*shift,b[i*3+1],b[i*3+2]+s.meta[i*4+1]*shift);
+        rest[i*3]=b[i*3]+s.meta[i*4]*shift;rest[i*3+1]=b[i*3+1];rest[i*3+2]=b[i*3+2]+s.meta[i*4+1]*shift;
         const tint=clamp(1-clamp(shade,0,.38)*fade+clamp(crease,0,.08)*fade,.58,1.07);
         colors.setXYZ(i,tint,tint,tint);
       }
-      p.needsUpdate=true;colors.needsUpdate=true;
-      geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+      colors.needsUpdate=true;
     }
     c.dirty=false;
+    for(const s of c.surfaces)if(isCloth(s))drapeMeta(s);
+    drape(v,true);
     followAccessories(v);
+  }
+
+  /* SKIRT_DRAPE_V1
+   * 치마·원피스 자락은 몸통에 붙은 통이라, 다리를 접거나 차면 허벅지·무릎이 천을 뚫고 나왔다.
+   * 다리 자세를 보고 자락을 다시 놓는다.
+   *  - 서 있거나 쪼그려 앉았을 때(텐트): 경선마다 허리선에서 무릎·정강이·발을 넘어가는 선으로 천을 펴고,
+   *    닿은 곳을 감싸 돈 뒤 중력 방향으로 늘어뜨린다. 쪼그려 앉으면 치마가 무릎을 덮고 내려온다.
+   *  - 누워 있을 때(웅크리기 등): 허리~무릎 자락은 허벅지를 따라 돌아 허벅지에 감기고, 무릎 아래 자락은 접혀 올라간다.
+   *    텐트 모양을 조금 섞어 자락이 엉덩이 쪽에 모이게 한다.
+   *  - 그래도 다리·신발에 닿는 정점은 바깥으로 밀어내고, 바닥 밑으로는 안 내려가게 접는다.
+   *    자락은 쓰러짐의 바닥 받침에서 빠진다(SC_FATIGUE_V1 floorY). 딱딱한 치마 단이 몸을 공중에 띄우던 문제도 같이 없어진다.
+   * 다리를 편 채 똑바로 서 있으면 아무것도 하지 않는다(원래 모양 그대로). 매 렌더 직전에 한 번 계산하고,
+   * 자세가 그대로면 다시 계산하지 않는다. */
+  const DRAPE={
+    yTop:.015,            // 이보다 위(허리)는 그대로
+    hip:.02,knee:.25,kneeExt:.045,
+    side:.45,             // 앞·뒤 가운데에서 좌우 다리로 넘어가는 폭(sinφ)
+    gBackUp:.30,gBackLie:1,   // 뒷자락이 허벅지를 따라가는 정도(서 있을 때 / 누웠을 때)
+    hemFold:.15,          // 누웠을 때 무릎 아래 자락 길이 비율(접혀 올라간다)
+    kneeExtLie:0,wrapLie:.096,     // 누웠을 때 무릎선 위치·허벅지에 감기는 두께
+    sq0:.15,sq1:1.0,backSq:1,latSq:1,
+    hang0:.30,hang1:1.05,hangMax:1.75,up0:.35,up1:.85,
+    tent0:.35,tent1:.65,tentLie:.35,tentMax:3.0,bridge:.07,   // 텐트 비율: 서 있으면 1, 누우면 tentLie(나머지는 허벅지 따라가기)
+    rTh:.102,rSh:.084,rFoot:.07,floorY:.010,rest:.012
+  };
+  const DOWN=new THREE.Vector3(0,-1,0);
+  const dq=[new THREE.Quaternion(),new THREE.Quaternion()],dqt=new THREE.Quaternion(),dqg=new THREE.Quaternion(),dqh=new THREE.Quaternion(),dqv=new THREE.Quaternion();
+  const dmTi=new THREE.Matrix4(),dmL=new THREE.Matrix4(),dmW=new THREE.Matrix4(),dmWi=new THREE.Matrix4();
+  const dv=new THREE.Vector3(),dg=new THREE.Vector3(),dn=new THREE.Vector3();
+  const dLegs=[0,1].map(()=>({H0:new THREE.Vector3(),H1:new THREE.Vector3(),K1:new THREE.Vector3(),A1:new THREE.Vector3(),S0:new THREE.Vector3(),S1:new THREE.Vector3(),k:0,box:new Float32Array(18)}));
+  let wrapLim=.11;
+  const sm01=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+  function kneeAngle(leg){
+    if(Number.isFinite(leg.userData.knee))return leg.userData.knee;
+    const shoe=leg.children.find(o=>o.isMesh&&o.geometry?.type==='SphereGeometry');
+    return shoe?2*Math.atan2(shoe.quaternion.x,shoe.quaternion.w):0;
+  }
+  // 다리 두 개의 몸통 기준 자세. 둘 다 펴져 있으면 false.
+  function legPose(v){
+    v.torso.updateMatrix();dmTi.copy(v.torso.matrix).invert();
+    dqt.copy(v.torso.quaternion).invert();
+    let moved=false;
+    for(let i=0;i<2;i++){
+      const leg=v.legs[i],L=dLegs[i];if(!leg)return false;
+      leg.updateMatrix();
+      dq[i].copy(dqt).multiply(leg.quaternion);
+      if(dq[i].w<0)dq[i].set(-dq[i].x,-dq[i].y,-dq[i].z,-dq[i].w);
+      const k=L.k=kneeAngle(leg);
+      if(2*Math.acos(Math.min(1,dq[i].w))>DRAPE.rest||Math.abs(k)>DRAPE.rest)moved=true;
+      L.H0.set(leg.position.x,leg.position.y-.5,leg.position.z);
+      dmL.multiplyMatrices(dmTi,leg.matrix);
+      L.H1.setFromMatrixPosition(dmL);
+      const c=Math.cos(k),s=Math.sin(k),K=DRAPE.knee;
+      L.K1.set(0,-K,0).applyMatrix4(dmL);
+      L.A1.set(0,-K-.20*c,-.20*s).applyMatrix4(dmL);
+      // 신발: 무릎을 따라 돈 중심(0,-.48,.05)에서 앞뒤로 긴 통
+      const cy=-K-.23*c-.05*s,cz=-.23*s+.05*c,ay=-s*.075,az=c*.075;
+      L.S0.set(0,cy-ay,cz-az).applyMatrix4(dmL);L.S1.set(0,cy+ay,cz+az).applyMatrix4(dmL);
+      legBox(L.box,0,L.H1,L.K1,DRAPE.rTh);legBox(L.box,6,L.K1,L.A1,DRAPE.rSh);legBox(L.box,12,L.S0,L.S1,DRAPE.rFoot);
+    }
+    return moved;
+  }
+  function legBox(bb,q,a,b,r){
+    bb[q]=Math.min(a.x,b.x)-r;bb[q+1]=Math.min(a.y,b.y)-r;bb[q+2]=Math.min(a.z,b.z)-r;
+    bb[q+3]=Math.max(a.x,b.x)+r;bb[q+4]=Math.max(a.y,b.y)+r;bb[q+5]=Math.max(a.z,b.z)+r;
+  }
+  const SIG_E=[0,1,2,4,5,6,8,9,10,12,13,14];
+  function isCloth(s){return s.kind==='skirt'||s.kind==='dress';}
+  function pushOut(p,a,b,r){
+    const abx=b.x-a.x,aby=b.y-a.y,abz=b.z-a.z,L2=abx*abx+aby*aby+abz*abz;
+    let t=L2>1e-9?((p.x-a.x)*abx+(p.y-a.y)*aby+(p.z-a.z)*abz)/L2:0;t=t<0?0:t>1?1:t;
+    const cx=a.x+abx*t,cy=a.y+aby*t,cz=a.z+abz*t;
+    let x=p.x-cx,y=p.y-cy,z=p.z-cz;const d=Math.sqrt(x*x+y*y+z*z);
+    if(d>=r)return false;
+    if(d<1e-6){x=0;y=0;z=1;}else{x/=d;y/=d;z/=d;}
+    p.x=cx+x*r;p.y=cy+y*r;p.z=cz+z*r;return true;
+  }
+  // 정점마다 고정인 값(경선 방향)은 한 번만 잰다.
+  function drapeMeta(s){
+    const geo=s.m.geometry,n=geo.attributes.position.count,B=s.base;
+    if(s.dmeta&&s.dmetaGeo===geo)return s.dmeta;
+    const nP=geo.parameters?.points?.length||0,grid=nP>2&&n%nP===0;
+    const cols=grid?n/nP:n,sin=new Float32Array(cols),cos=new Float32Array(cols),col=new Int32Array(n);
+    for(let j=0;j<cols;j++){
+      // 경선에서 가장 바깥 정점으로 방향을 잰다(아래·위 마개 가운데 정점은 축 위에 있다)
+      let bx=0,bz=0,best=-1;
+      const from=grid?j*nP:j,to=grid?from+nP:j+1;
+      for(let i=from;i<to;i++){const x=B[i*3],z=B[i*3+2]/zRatio,r=x*x+z*z;if(r>best){best=r;bx=x;bz=z;}col[i]=j;}
+      const len=Math.hypot(bx,bz)||1;sin[j]=bx/len;cos[j]=bz/len;
+    }
+    // 바닥 받침 계산(쓰러짐)에서 뺄 정점: 허리선 아래 자락
+    const mask=new Uint8Array(n);for(let i=0;i<n;i++)mask[i]=B[i*3+1]<DRAPE.yTop?1:0;
+    geo.userData.drapeMask=mask;
+    s.dmetaGeo=geo;return s.dmeta={nP:grid?nP:0,cols,sin,cos,col,
+      w:new Float32Array(cols*24),t:new Float32Array(cols*18),s:new Float32Array(n)};
+  }
+  // 서 있거나 쪼그려 앉았을 때: 경선마다 허리선(W)에서 무릎·정강이·발을 넘어가는 선으로 천을 펴고,
+  // 닿은 곳을 감싸 돌아 중력 방향으로 늘어뜨린다(텐트처럼 무릎을 덮는다). 닿는 게 없으면 원래 모양.
+  const tentBalls=Array.from({length:16},()=>({x:0,y:0,z:0,r:0}));
+  function tentObstacles(){
+    let n=0;
+    const put=(a,b,t,r)=>{const o=tentBalls[n++];o.x=a.x+(b.x-a.x)*t;o.y=a.y+(b.y-a.y)*t;o.z=a.z+(b.z-a.z)*t;o.r=r;};
+    for(const L of dLegs){
+      put(L.H1,L.K1,.45,DRAPE.rTh);put(L.H1,L.K1,.72,DRAPE.rTh);put(L.H1,L.K1,1,DRAPE.rTh);
+      put(L.K1,L.A1,.4,DRAPE.rSh);put(L.K1,L.A1,1,DRAPE.rSh);
+      put(L.S0,L.S1,0,DRAPE.rFoot);put(L.S0,L.S1,.5,DRAPE.rFoot);put(L.S0,L.S1,1,DRAPE.rFoot);
+    }
+    return n;
+  }
+  // 경선마다 선 자세에서 정해지는 값(바깥 방향, 허리선 점 W, 단까지의 기울기, 정점마다 W에서 잰 천 길이).
+  // 움푹 팬 자국이나 배 부름(몸통 크기)이 바뀔 때만 다시 잰다.
+  function tentRest(s,M,B,ms,mp){
+    const key=(s.restVer||0)+'|'+ms.x+'|'+ms.y+'|'+ms.z+'|'+mp.x+'|'+mp.y+'|'+mp.z+'|'+B.length;
+    if(M.restKey===key)return;
+    M.restKey=key;
+    const R=M.rc||(M.rc=new Float32Array(M.cols*6)),S=M.s,nP=M.nP,yTop=DRAPE.yTop;
+    for(let j=0;j<M.cols;j++){
+      const base=j*nP,r=j*6;R[r]=0;
+      const hi=base+1,hx=B[hi*3]*ms.x+mp.x,hz=B[hi*3+2]*ms.z+mp.z,hl=Math.hypot(hx,hz);
+      if(hl<1e-4)continue;
+      const ox=hx/hl,oz=hz/hl;
+      const Y=i=>B[i*3+1]*ms.y+mp.y,U=i=>(B[i*3]*ms.x+mp.x)*ox+(B[i*3+2]*ms.z+mp.z)*oz;
+      let k=nP-2;
+      while(k>1&&Y(base+k)>=yTop)k--;
+      if(Y(base+k)>=yTop)continue;
+      const ia=base+k+1,ib=base+k,ya=Y(ia),yb=Y(ib),q=clamp((ya-yTop)/Math.max(1e-6,ya-yb),0,1);
+      const uW=U(ia)+(U(ib)-U(ia))*q;
+      let pu=uW,py=yTop,acc=0;
+      for(let m=k;m>=1;m--){const i=base+m,u=U(i),y=Y(i);acc+=Math.hypot(u-pu,y-py);S[i]=acc;pu=u;py=y;}
+      S[base]=S[base+1];
+      R[r]=1;R[r+1]=ox;R[r+2]=oz;R[r+3]=uW;R[r+4]=yTop;R[r+5]=Math.atan2(U(base+1)-uW,yTop-Y(base+1));
+    }
+  }
+  function tentColumn(M,j,T,nBalls){
+    const R=M.rc,r=j*6,o=j*18;
+    T[o]=0;if(!R[r])return;
+    const ox=R[r+1],oz=R[r+2],uW=R[r+3],yW=R[r+4],aRest=R[r+5];
+    // 넘어가야 하는 가장 큰 각도
+    const tx=oz,tz=-ox;
+    let best=aRest,bdx=0,bdy=0,brr=0;
+    const br=DRAPE.bridge;
+    for(let b=0;b<nBalls;b++){
+      // 경선 면에서 본 단면 반지름. 옆으로 비켜난 만큼 줄지만, 실제 단면보다는 늘 크게 잡아
+      // 무릎 사이·옆의 천도 부드럽게 들리고(다리 사이를 건너지르고) 선이 무릎을 뚫지 않는다.
+      const s=tentBalls[b],lat=Math.abs(s.x*tx+s.z*tz),Rb=s.r+br;
+      if(lat>=Rb)continue;
+      const rr=Math.sqrt(Rb*Rb-lat*lat)-br;if(rr<=0)continue;
+      const dx=s.x*ox+s.z*oz-uW,dy=s.y-yW,dist=Math.hypot(dx,dy);
+      if(dist<=rr+.005)continue;
+      const a=Math.min(DRAPE.tentMax,Math.atan2(dx,-dy)+Math.asin(Math.min(1,rr/dist)));
+      if(a>best){best=a;bdx=dx;bdy=dy;brr=rr;}
+    }
+    const kk=sm01(0,.10,best-aRest);if(kk<=0)return;
+    const a=best,sa=Math.sin(a),ca=Math.cos(a);
+    const gu=dg.x*ox+dg.z*oz,gy=dg.y,gl=Math.hypot(gu,gy)||1,ag=Math.atan2(gu/gl,-gy/gl);
+    const sc=Math.max(0,bdx*sa-bdy*ca),arc=brr>1e-4?brr*Math.max(0,a-ag):0;
+    const Cu=uW+sc*sa,Cy=yW-sc*ca;
+    const a2=arc>0?ag:a,Bu=arc>0?Cu+brr*(Math.cos(a2)-ca):Cu,By=arc>0?Cy+brr*(Math.sin(a2)-sa):Cy;
+    T[o]=kk;T[o+1]=a;T[o+2]=uW;T[o+3]=yW;T[o+4]=sc;T[o+5]=brr;T[o+6]=ag;T[o+7]=ox;T[o+8]=oz;
+    T[o+9]=arc;T[o+10]=Cu;T[o+11]=Cy;T[o+12]=Bu;T[o+13]=By;T[o+14]=gu/gl;T[o+15]=gy/gl;T[o+16]=sa;T[o+17]=ca;
+  }
+  function tentAt(T,o,s,out){
+    const a=T[o+1],sc=T[o+4],arc=T[o+9];let u,y;
+    if(s<=sc){u=T[o+2]+s*T[o+16];y=T[o+3]-s*T[o+17];}
+    else if(s<=sc+arc){const r=T[o+5],psi=(s-sc)/r;u=T[o+10]+r*(Math.cos(a-psi)-Math.cos(a));y=T[o+11]+r*(Math.sin(a-psi)-Math.sin(a));}
+    else{   // 다 감싼 뒤에는 실제 중력 방향(경선 면 밖으로도)으로 늘어진다
+      const d=s-sc-arc;out.x=T[o+12]*T[o+7]+d*dg.x;out.y=T[o+13]+d*dg.y;out.z=T[o+12]*T[o+8]+d*dg.z;return out;
+    }
+    out.x=u*T[o+7];out.y=y;out.z=u*T[o+8];return out;
+  }
+  function drape(v,force=false){
+    const c=v._bodyCloth;if(!c||!c.surfaces?.length||!v.legs?.length)return;
+    let hasCloth=false;for(const s of c.surfaces)if(isCloth(s))hasCloth=true;
+    let active=false;
+    if(hasCloth){
+      const posed=legPose(v);
+      // 다리를 편 채라도 몸이 기울어 누워 있으면 바닥에 닿는 자락을 접어야 한다
+      const te=v.torso.matrixWorld.elements,upY=te[5]/(Math.hypot(te[4],te[5],te[6])||1);
+      active=posed||upY<.93;
+    }
+    if(!active&&!c.draped&&!force)return;
+    if(active){
+      if(force)v.root.updateMatrixWorld(true);   // 그리기 직전 호출이면 이미 갱신돼 있다
+      // 다리·몸통 자세가 지난번 그대로면(누워 쉬는 동안 등) 다시 계산하지 않는다
+      const sig=c.drapeSig||(c.drapeSig=new Float32Array(22)),te=v.torso.matrixWorld.elements;
+      let same=!force&&c.draped,k=0;
+      for(let i=0;i<22;i++){
+        let x;
+        if(i<8){const q=dq[i>>2],m=i&3;x=m===0?q.x:m===1?q.y:m===2?q.z:q.w;}
+        else x=i<10?dLegs[i-8].k:te[SIG_E[i-10]];
+        if(Math.abs(sig[k]-x)>(i>=19?5e-4:2e-4))same=false;sig[k++]=x;
+      }
+      if(same)return;
+      dmW.copy(v.torso.matrixWorld);dmWi.copy(dmW).invert();
+      dg.copy(DOWN).transformDirection(dmWi);                    // 몸통 좌표로 본 중력 방향
+      dqg.setFromUnitVectors(DOWN,dg);
+      const ga=2*Math.acos(Math.min(1,Math.abs(dqg.w)));
+      if(ga>DRAPE.hangMax)dqg.slerp(dqh.identity(),1-DRAPE.hangMax/ga);   // 거꾸로 들렸을 때 자락이 허벅지 쪽으로 뒤집히지 않게
+      const up=sm01(DRAPE.up0,DRAPE.up1,-dg.y),gBack=lerp(DRAPE.gBackLie,DRAPE.gBackUp,up),fold=lerp(DRAPE.hemFold,1,up);
+      const YK=DRAPE.hip-DRAPE.knee-lerp(DRAPE.kneeExtLie,DRAPE.kneeExt,up);
+      wrapLim=lerp(DRAPE.wrapLie,DRAPE.rTh+.008,up);
+      const e1=dmW.elements;
+      // 서 있으면 텐트, 누워 있으면 허벅지 따라가기. 그 사이는 섞는다.
+      const tentW=lerp(DRAPE.tentLie,1,sm01(DRAPE.tent0,DRAPE.tent1,up)),nBalls=tentW>0?tentObstacles():0;
+      for(const s of c.surfaces){
+        if(!isCloth(s))continue;
+        const geo=s.m.geometry,P=geo.attributes.position,A=P.array,B=s.rest||s.base,n=P.count,M=drapeMeta(s),W=M.w,T=M.t;
+        const prof=profiles[s.kind],rk=radiusAt(prof,YK),amountK=clamp((.015-YK)/.31,0,1);
+        const ms=s.m.scale,mp=s.m.position;
+        const useTent=tentW>0&&M.nP>0;
+        if(useTent){tentRest(s,M,B,ms,mp);for(let j=0;j<M.cols;j++)tentColumn(M,j,T,nBalls);}
+        // 경선마다: 어느 다리를 얼마나 따라갈지
+        for(let j=0;j<M.cols;j++){
+          const sp=M.sin[j],cp=M.cos[j],o=j*24;
+          const wR=sm01(-DRAPE.side,DRAPE.side,sp),wL=1-wR;
+          const g=lerp(gBack,1,sm01(-1,.4,cp));
+          const a=dq[0],b=dq[1],sg=(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w)<0?-1:1;
+          dqv.set(a.x*wL+b.x*wR*sg,a.y*wL+b.y*wR*sg,a.z*wL+b.z*wR*sg,a.w*wL+b.w*wR*sg).normalize();
+          if(dqv.w<0)dqv.set(-dqv.x,-dqv.y,-dqv.z,-dqv.w);
+          const th=2*Math.acos(Math.min(1,dqv.w)),sh=Math.sqrt(Math.max(0,1-dqv.w*dqv.w));
+          W[o]=g;W[o+1]=th;
+          if(sh>1e-6){W[o+2]=dqv.x/sh;W[o+3]=dqv.y/sh;W[o+4]=dqv.z/sh;}else{W[o+2]=1;W[o+3]=0;W[o+4]=0;}
+          const L0=dLegs[0],L1=dLegs[1];
+          W[o+5]=L0.H0.x*wL+L1.H0.x*wR;W[o+6]=L0.H0.y*wL+L1.H0.y*wR;W[o+7]=L0.H0.z*wL+L1.H0.z*wR;
+          W[o+8]=(L0.H1.x-L0.H0.x)*wL+(L1.H1.x-L1.H0.x)*wR;W[o+9]=(L0.H1.y-L0.H0.y)*wL+(L1.H1.y-L1.H0.y)*wR;W[o+10]=(L0.H1.z-L0.H0.z)*wL+(L1.H1.z-L1.H0.z)*wR;
+          // 무릎이 나가는 쪽(수평)으로 천을 허벅지에 붙이고, 그 옆 방향으로는 허벅지를 감싼다
+          dn.copy(DOWN).applyQuaternion(dqv).sub(DOWN);dn.y=0;const nl=Math.hypot(dn.x,dn.z);
+          W[o+11]=nl>1e-4?sm01(DRAPE.sq0,DRAPE.sq1,th):0;W[o+12]=nl>1e-4?dn.x/nl:0;W[o+13]=nl>1e-4?dn.z/nl:0;
+          // 무릎 아래 자락: 무릎선 위의 점(pk)과 늘어뜨리는 회전(dqh)
+          const phi=Math.atan2(sp,cp),pleat=1+Math.cos(phi*14)*.028*amountK;
+          const bkx=sp*rk*pleat*ms.x+mp.x,bkz=cp*rk*pleat*zRatio*ms.z+mp.z,bky=YK*ms.y+mp.y;
+          const pk=squeezeFollow(W,o,bkx,bky,bkz,1,dv);
+          W[o+14]=pk.x;W[o+15]=pk.y;W[o+16]=pk.z;W[o+17]=bkx;W[o+18]=bky;W[o+19]=bkz;
+          const h=sm01(DRAPE.hang0,DRAPE.hang1,th)*up;
+          rotQuat(W,o,g,dqh);dqh.slerp(dqg,h);
+          W[o+20]=dqh.x;W[o+21]=dqh.y;W[o+22]=dqh.z;W[o+23]=dqh.w;
+        }
+        const rTh=DRAPE.rTh,rSh=DRAPE.rSh,rFoot=DRAPE.rFoot,follow=tentW<1;
+        for(let i=0;i<n;i++){
+          const x=B[i*3]*ms.x+mp.x,y=B[i*3+1]*ms.y+mp.y,z=B[i*3+2]*ms.z+mp.z;
+          const f=sm01(DRAPE.yTop,YK,y);
+          if(f<=0){A[i*3]=B[i*3];A[i*3+1]=B[i*3+1];A[i*3+2]=B[i*3+2];continue;}
+          const o=M.col[i]*24;
+          if(!follow)dv.set(x,y,z);
+          else if(y>=YK)squeezeFollow(W,o,x,y,z,f,dv);
+          else{
+            const ox=(x-W[o+17])*fold,oy=(y-W[o+18])*fold,oz=(z-W[o+19])*fold;
+            dqh.set(W[o+20],W[o+21],W[o+22],W[o+23]);
+            dv.set(ox,oy,oz).applyQuaternion(dqh);dv.x+=W[o+14];dv.y+=W[o+15];dv.z+=W[o+16];
+          }
+          if(useTent){
+            // 텐트 모양: 닿는 게 없는 경선(k=0)은 원래 자리
+            const ot=M.col[i]*18,kk=T[ot];
+            let tx=x,ty=y,tz=z;
+            if(kk>0&&y<DRAPE.yTop){tentAt(T,ot,M.s[i],dn);tx=x+(dn.x-x)*kk;ty=y+(dn.y-y)*kk;tz=z+(dn.z-z)*kk;}
+            dv.x+=(tx-dv.x)*tentW;dv.y+=(ty-dv.y)*tentW;dv.z+=(tz-dv.z)*tentW;
+          }
+          for(let it=0;it<2;it++){
+            let hit=false;
+            for(const L of dLegs){
+              const bb=L.box;   // 다리 근처가 아니면 건너뛴다(허벅지·정강이·발 순서로 6칸씩)
+              for(let q=0;q<18;q+=6){
+                if(dv.x<bb[q]||dv.x>bb[q+3]||dv.y<bb[q+1]||dv.y>bb[q+4]||dv.z<bb[q+2]||dv.z>bb[q+5])continue;
+                hit=(q===0?pushOut(dv,L.H1,L.K1,rTh):q===6?pushOut(dv,L.K1,L.A1,rSh):pushOut(dv,L.S0,L.S1,rFoot))||hit;
+              }
+            }
+            if(!hit)break;
+          }
+          // 바닥 밑으로 내려가지 않게
+          const wy=e1[1]*dv.x+e1[5]*dv.y+e1[9]*dv.z+e1[13];
+          if(wy<DRAPE.floorY){dn.copy(dv).applyMatrix4(dmW);dn.y=DRAPE.floorY;dv.copy(dn).applyMatrix4(dmWi);}
+          A[i*3]=(dv.x-mp.x)/ms.x;A[i*3+1]=(dv.y-mp.y)/ms.y;A[i*3+2]=(dv.z-mp.z)/ms.z;
+        }
+        // 자락이 들리면 아랫단 마개(아래를 막던 원판)가 비스듬히 드러나 상자처럼 보인다. 마개를 단에 붙여 없앤다.
+        if(M.nP)for(let j=0;j<M.cols;j++){const a=j*M.nP*3;A[a]=A[a+3];A[a+1]=A[a+4];A[a+2]=A[a+5];}
+        P.needsUpdate=true;fastNormals(geo);geo.computeBoundingBox();geo.computeBoundingSphere();
+      }
+      c.draped=true;
+    }
+    if(!active||force){
+      for(const s of c.surfaces){
+        if(active&&isCloth(s))continue;
+        const geo=s.m.geometry,P=geo.attributes.position;
+        P.array.set(s.rest||s.base);P.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+      }
+      if(!active)c.draped=false;
+    }
+  }
+  // computeVertexNormals와 같은 결과(면적 가중)를 배열로 바로 계산한다. 매 프레임 부르는 곳이라 Vector3를 거치지 않는다.
+  function fastNormals(geo){
+    const idx=geo.index?.array,nA=geo.attributes.normal,P=geo.attributes.position.array;
+    if(!idx||!nA||nA.count!==geo.attributes.position.count){geo.computeVertexNormals();return;}
+    const N=nA.array;N.fill(0);
+    for(let t=0;t<idx.length;t+=3){
+      const a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
+      const ux=P[c]-P[b],uy=P[c+1]-P[b+1],uz=P[c+2]-P[b+2],vx=P[a]-P[b],vy=P[a+1]-P[b+1],vz=P[a+2]-P[b+2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+      N[a]+=nx;N[a+1]+=ny;N[a+2]+=nz;N[b]+=nx;N[b+1]+=ny;N[b+2]+=nz;N[c]+=nx;N[c+1]+=ny;N[c+2]+=nz;
+    }
+    for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2]);if(l>0){N[i]/=l;N[i+1]/=l;N[i+2]/=l;}}
+    nA.needsUpdate=true;
+  }
+  // 허벅지를 따라 돌린 회전(경선 j, 비율 t)
+  function rotQuat(W,o,t,out){
+    const a=W[o+1]*t*.5,sa=Math.sin(a);
+    return out.set(W[o+2]*sa,W[o+3]*sa,W[o+4]*sa,Math.cos(a));
+  }
+  // 허리~무릎 구간 정점 하나: 허벅지 쪽으로 붙인 다음 허벅지를 따라 돌린다
+  function squeezeFollow(W,o,x,y,z,f,out){
+    const g=W[o],h0x=W[o+5],h0y=W[o+6],h0z=W[o+7],sqA=W[o+11]*f;
+    if(sqA>0){
+      const nx=W[o+12],nz=W[o+13],lim=wrapLim;
+      const d=(x-h0x)*nx+(z-h0z)*nz;
+      const to=d>lim?lerp(d,lim,sqA):d<-lim?lerp(d,-lim,sqA*DRAPE.backSq):d;
+      x+=(to-d)*nx;z+=(to-d)*nz;
+      const mx=nz,mz=-nx,dm=(x-h0x)*mx+(z-h0z)*mz;
+      const tm=Math.abs(dm)>lim?lerp(dm,Math.sign(dm)*lim,sqA*DRAPE.latSq):dm;
+      x+=(tm-dm)*mx;z+=(tm-dm)*mz;
+    }
+    const gg=f*g,a=W[o+1]*gg,ca=Math.cos(a),sa=Math.sin(a),kx=W[o+2],ky=W[o+3],kz=W[o+4];
+    const vx=x-h0x,vy=y-h0y,vz=z-h0z,kv=kx*vx+ky*vy+kz*vz;
+    out.x=vx*ca+(ky*vz-kz*vy)*sa+kx*kv*(1-ca)+h0x+W[o+8]*gg;
+    out.y=vy*ca+(kz*vx-kx*vz)*sa+ky*kv*(1-ca)+h0y+W[o+9]*gg;
+    out.z=vz*ca+(kx*vy-ky*vx)*sa+kz*kv*(1-ca)+h0z+W[o+10]*gg;
+    return out;
+  }
+  // 치마를 입은 캐릭터가 있는 장면은 그리기 직전에 자락을 맞춘다(모든 자세 코드가 다리를 움직인 뒤).
+  const DRAPED=new Set();
+  window.__SKIRT_DRAPE={config:DRAPE,drape};
+  function watchScene(v){
+    DRAPED.add(v);
+    const sc=v.hostScene;if(!sc||sc.userData.skirtDrape)return;
+    sc.userData.skirtDrape=true;
+    const before=sc.onBeforeRender;
+    sc.onBeforeRender=function(...args){
+      for(const w of DRAPED){
+        if(w.hostScene!==sc||!w._bodyCloth||!w.root?.parent)continue;
+        try{drape(w);}catch(e){console.warn('치마 자락 계산 실패:',e);}
+      }
+      return before.apply(this,args);
+    };
   }
 
   function surfacePoint(c,phi,y,out=.004) {
@@ -7495,7 +7849,7 @@ const BodyWardrobe = (() => {
   Villain.prototype.dispose=function(...args){
     // The original owner releases live geometry/materials/textures. Deleted
     // replacement geometry was removed from owned.g when it was replaced.
-    const r=oldDispose.apply(this,args);this._bodyCloth=null;return r;
+    const r=oldDispose.apply(this,args);this._bodyCloth=null;DRAPED.delete(this);return r;
   };
   if(window.__api)Object.assign(window.__api,{applyHit,updateVillain});
 
@@ -11123,7 +11477,7 @@ if (G.tool==='brick') {
   }
   function bendLeg(r,angle) {
     if (Math.abs(angle-r.angle)<0.0005) return;
-    r.angle=angle;
+    r.angle=angle;r.leg.userData.knee=angle;   // 치마 자락(SKIRT_DRAPE_V1)이 무릎 접힘을 읽는다
     const knee=-0.25;
     if (r.m) {
       const m=r.m, geo=m.geometry, p=geo.attributes.position, b=r.base;
@@ -11200,8 +11554,11 @@ if (G.tool==='brick') {
       const p=m.geometry?.attributes.position;
       if(!p)continue;
       const e=m.matrixWorld.elements;
+      // 치마·원피스 자락은 받침에서 뺀다. 자락이 몸을 바닥에서 띄우지 않고, 바닥에 닿으면 자락이 접힌다(SKIRT_DRAPE_V1).
+      const skip=m.geometry.userData?.drapeMask;
       // Exact mesh vertices, not an oversized bounding box that makes the body float.
       for(let i=0;i<p.count;i++) {
+        if(skip&&skip[i])continue;
         const y=e[1]*p.getX(i)+e[5]*p.getY(i)+e[9]*p.getZ(i)+e[13];
         if(y<low)low=y;
       }
@@ -14598,7 +14955,7 @@ function applyEyes(dt) {
 const GUT = { n: 15, len: .66, pos: [], prev: [], mesh: null, mat: null, live: false, anchor: V3(), fwd: V3(0, 0, 1) };
 function buildGut() {
   if (GUT.mesh) return;
-  const c = document.createElement('canvas'); c.width = 8; c.height = 64; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 8; c.height = 64; const g = c.getContext('2d', { willReadFrequently: true });
   for (let y = 0; y < 64; y++) { const k = .5 + .5 * Math.sin(y / 64 * TAU * 4); g.fillStyle = `rgb(${Math.round(250 - 26 * k)},${Math.round(128 - 34 * k)},${Math.round(146 - 26 * k)})`; g.fillRect(0, y, 8, 1); }
   const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding; tex.wrapT = T.RepeatWrapping; tex.repeat.set(1, 5);
   GUT.mat = new T.MeshStandardMaterial({ map: tex, roughness: .22, metalness: 0 });
@@ -14697,7 +15054,7 @@ function makeVeins(seed) {
 function eyeHaze() {
   if (EYEB.haze) return EYEB.haze;
   const c = document.createElement('canvas'); c.width = 128; c.height = 64;
-  const g = c.getContext('2d'), im = g.createImageData(128, 64), d = im.data;
+  const g = c.getContext('2d', { willReadFrequently: true }), im = g.createImageData(128, 64), d = im.data;
   for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) {
     const phi = (x + .5) / 128 * TAU, th = (y + .5) / 64 * PI, z = Math.sin(phi) * Math.sin(th);     // z: 정면 쪽 성분
     const a = smoothstep(.62, 1.75, Math.acos(clamp(z, -1, 1))), k = (y * 128 + x) * 4;
