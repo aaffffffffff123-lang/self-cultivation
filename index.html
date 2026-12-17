@@ -497,7 +497,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=2"></script>
+<script src="messages.js?v=3"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
 </head>
 <body>
@@ -527,6 +527,17 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
       <button class="tool" data-tool="bat" aria-label="방망이"><svg viewBox="0 0 48 48"><use href="#i-bat"/></svg>방망이</button>
       <button class="tool" data-tool="rope" aria-label="줄넘기"><svg viewBox="0 0 48 48"><use href="#i-rope"/></svg>줄넘기</button>
       <button class="tool" data-tool="tissue"><svg viewBox="0 0 48 48"><use href="#i-tissue"/></svg>휴지</button>
+      <button class="tool" data-tool="toy" aria-label="칼">
+        <svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1f2a5c" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round">
+          <g transform="translate(5 40) rotate(-45)">
+            <path d="M17 -4 H43 Q50 -4 53 0 Q48 9 37 11 Q28 12 18 12 L18 3 Z" fill="#cedbe6"/>
+            <path d="M19 8 Q43 10 51 0 Q44 12 19 11Z" stroke="none" fill="#faffff"/>
+            <path d="M33 -2 L28 7 M37 -2 L32 7" stroke="#fff" opacity=".62" stroke-width="2"/>
+            <path d="M0 -4 Q8 -3 18 -4 L18 3 Q9 2 1 5 Q-3 5 -3 0 Q-3 -4 0 -4Z" fill="#383745"/>
+            <path d="M2 .1 H2.1 M12 -.15 H12.1" stroke="#f3f0e0" stroke-width="2.8"/>
+          </g>
+        </svg><span class="item-name">칼</span>
+      </button>
     </div>
 <div id="careTools" role="group" aria-label="나 돌보기 방법" hidden>
 <div class="care-strip">
@@ -3239,8 +3250,6 @@ function buildFist(withSleeve = true) {
     const f2 = mesh(capsuleGeo(0.024, 0.03), mySkin, g); f2.rotation.z = Math.PI / 2; f2.position.set(f.position.x, -0.018, 0.06);
   }
   const thumb = mesh(capsuleGeo(0.024, 0.06), mySkin, g); thumb.rotation.set(0, 0, 1.35); thumb.position.set(-0.01, -0.05, 0.055);
-  const knuckle = mat('#f5b48d', { roughness: 0.5 });
-  for (let i = 0; i < 4; i++) { const k = mesh(new THREE.SphereGeometry(0.012, 8, 6), knuckle, g, false); k.position.set(-0.052 + i * 0.035, 0.056, 0.074); }
   if (withSleeve) buildSleeve(g, V3(0, -0.15, -1));
   return g;
 }
@@ -3313,10 +3322,47 @@ function updateRopeMesh(data,points){
 }
 
 
+// 도구마다 손이 쥐는 손잡이 굵기와 자리.
+const GRIP_SIZE=1.2,TOOL_GRIP={hammer:{r:.0225,x:0,y:.085},pan:{r:.022,x:.030,y:.09},bat:{r:.026,x:0,y:.07},rope:{r:.028,x:0,y:.04},tissue:{r:.012,x:0,y:.085}};
+// 손잡이를 쥔 오른손(동글동글한 주먹). 손잡이는 y축(검지가 +y, 새끼가 -y), 손목·팔은 +x 쪽, 손등은 -z 쪽, 엄지는 +z 쪽.
+// r: 손잡이 반지름(이 손 크기 기준). 손바닥 공의 반지름이 0.07쯤인 크기로 만든다.
+// 마디를 나누지 않는다. 손바닥은 공 하나, 손가락은 손잡이를 감아 도는 고리 하나씩, 엄지도 고리 하나.
+// 주먹(손바닥 공)이 주인공이고 손가락은 그보다 가늘게 둔다.
+function buildGripHand(r = .022) {
+  const g = new THREE.Group();
+  r = Math.max(r, .015);
+  const T = .0225, R = r + T * .9;
+  const P = (ang, y, rad = R) => V3(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
+  const ball = (p, sx, sy, sz, m = mySkin) => {
+    const o = mesh(new THREE.SphereGeometry(1, 24, 16), m, g); o.position.copy(p); o.scale.set(sx, sy, sz); return o;
+  };
+  // from에서 to까지(라디안, from<to) 손잡이 축을 도는 통통한 고리. 양 끝은 둥글게 막는다.
+  const ring = (y, from, to, rad, t) => {
+    const o = mesh(new THREE.TorusGeometry(rad, t, 14, 30, to - from), mySkin, g);
+    o.rotation.set(Math.PI / 2, -from, 0, 'YXZ'); o.position.y = y;
+    for (const a of [from, to]) mesh(new THREE.SphereGeometry(t, 16, 12), mySkin, g).position.copy(P(a, y, rad));
+    return o;
+  };
+  // 손바닥: 손잡이 뒤(팔 쪽)를 받치는 동그란 공
+  const palm = V3(r + .035, -.006, -.005);
+  ball(palm, .064, .078, .072);
+  // 팔(소매)은 손바닥 공 아래쪽에 붙인다. 화면 아래에서 올라온 팔 위에 주먹이 얹혀 보이게.
+  g.userData.wrist = V3(palm.x + .04, -.034, -.006);
+  // 네 손가락: 손등 쪽에서 나와 손잡이 앞을 돌아 엄지 쪽에서 끝난다. 검지가 위.
+  const fingers = [[.039, 3.0, T], [.0135, 3.08, T * 1.03], [-.0125, 2.98, T], [-.0375, 2.72, T * .92]];
+  for (const [y, sweep, t] of fingers) ring(y, -.95 - sweep, -.95, R, t);
+  // 엄지: 손바닥 공 옆에서 나와 손잡이 앞을 감고, 검지·중지 끝 위에 얹힌다.
+  ring(.031, 1.1, 2.72, R + .014, .021);
+  return g;
+}
 function buildTool(kind) {
   const g = new THREE.Group();
-  const grip = buildFist(false); grip.scale.setScalar(0.85); grip.rotation.x = -Math.PI / 2; g.add(grip);
-  buildSleeve(g, V3(0, -1, -0.35));
+  // 손잡이를 손가락으로 감아쥔다. 손잡이는 주먹 위아래로 지나가고, 팔은 쥔 사람 쪽(+x)으로 나간다.
+  // 손은 손잡이 둘레로 돌 수 있게 따로 묶어 둔다. 매 프레임 팔이 화면 아래에서 들어오는 쪽으로 돌린다.
+  const hold = TOOL_GRIP[kind] || { r: .022, x: 0, y: .08 }, holder = new THREE.Group();
+  holder.position.set(hold.x, hold.y, 0); holder.userData.gripSide = 1; g.add(holder);
+  const grip = buildGripHand(hold.r / GRIP_SIZE); grip.scale.setScalar(GRIP_SIZE); holder.add(grip);
+  buildSleeve(holder, V3(1, -0.35, 0)).position.copy(grip.userData.wrist).multiplyScalar(GRIP_SIZE);
   const head = new THREE.Group(); g.add(head);
   let L = 0.4, c = 0.05;
   const detail={head,grip};
@@ -3379,7 +3425,11 @@ function buildTool(kind) {
     detail.cord=createRopeMesh(g);
     detail.tip=new THREE.Group();g.add(detail.tip);mesh(capsuleGeo(.026,.15,12,6),rubber,detail.tip).position.y=.09;
     const endring=mesh(new THREE.TorusGeometry(.027,.005,6,16),ring,detail.tip,false);endring.rotation.x=Math.PI/2;endring.position.y=.15;
-    detail.otherHand=buildFist();detail.otherHand.scale.setScalar(.85);detail.otherHand.visible=false;g.add(detail.otherHand);
+    {// 줄 끝 손잡이를 쥔 왼손. 오른손을 거울에 비춘 모양이고, 이 묶음의 +y(검지)가 줄 쪽이다.
+    const oh=new THREE.Group(),holder=new THREE.Group(),hh=buildGripHand(.028/GRIP_SIZE),flip=V3(GRIP_SIZE,GRIP_SIZE,-GRIP_SIZE);
+    holder.userData.gripSide=-1;oh.add(holder);hh.scale.copy(flip);holder.add(hh);
+    buildSleeve(holder,V3(1,-.35,0)).position.copy(hh.userData.wrist).multiply(flip);
+    detail.otherHand=oh;oh.visible=false;g.add(oh);}
  
  
   } else if (kind === 'tissue') {
@@ -4510,6 +4560,7 @@ const TOOL_SPEC={
 const TOOLPOP={hammer:['빠각!','뻑!','빡!'],pan:['깡!','깡!!'],bat:['빠악!','뻐억!'],rope:['촥!','쨕!'],tissue:['푸슥…','폭…']};
 const TOOLPOW=Object.fromEntries(Object.entries(TOOL_SPEC).map(([k,v])=>[k,v.power]));
 function clearAttacks(){
+ softToy.pause();
  G.attacks=[];G.attackQueue=[];G.hitstop=0;
  Object.values(RIG.tools).forEach(r=>{r.visible=false;if(r.userData.otherHand)r.userData.otherHand.visible=false;});
  [...RIG.fist,...RIG.open,RIG.flick].forEach(r=>r.visible=false);
@@ -5483,7 +5534,7 @@ function endToolHold(cancelled=false){
   P.toolHold=null;
 }
 function updateIdleTool(dt){
-  if(G.editing||G.mode!=='hit'||G.tool==='hand'||!G.v||G.hug||!['stand','down'].includes(G.v.state)||G.ptr?.toolHold||G.attacks.some(a=>a.k.rig==='tool'))return;
+  if(G.editing||G.mode!=='hit'||G.tool==='hand'||G.tool==='toy'||!G.v||G.hug||!['stand','down'].includes(G.v.state)||G.ptr?.toolHold||G.attacks.some(a=>a.k.rig==='tool'))return;
   if (document.querySelector('.modal:not([hidden])')) return;
   const r=RIG.tools[G.tool];if(!r)return;r.visible=true;
   const dock=$('.dock').getBoundingClientRect(),y=Math.min(innerHeight*.69,dock.top-35),center=planePoint(innerWidth*.82,Math.max(120,y),.68);
@@ -6049,6 +6100,7 @@ canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
   const v = G.v;
   const info = pick3D(e.clientX, e.clientY);
+  if (G.mode==='hit' && G.tool==='toy') {softToy.press(e,info);return;}
   const P = G.ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), info, last: { x: e.clientX, y: e.clientY }, kind:null,lastMoveT:performance.now(),speed:0,lastX:e.clientX, extreme: e.clientX, dirX: 0, moved: 0, prev: { x: e.clientX, y: e.clientY } };
   if (G.mode === 'hit') {
     if (info && v.state === 'stand') {
@@ -6200,6 +6252,7 @@ const HINTS = {
   pan:'톡 누르면 묵직한 한 방 · 옆으로 쓸면 스윙<br>빠르게 쓸수록 강하게 · 두꺼운 스테인 바닥',
   bat:'톡 누르기 짧은 스윙 · 꾹 눌렀다 놓기 충전 스윙<br>옆으로 쓸기 후려치기 · 위로 쓸기 올려치기',
   rope:'쓸기 채찍질 · 좌우 쓸기 연속 휘두르기<br>목·몸통 꾹 누르기 감기 · 당기고 놓으면 풀림',
+  toy:'톡톡 · 누른 채 드래그',
   tissue:'톡 · 슥 · 푸슥…<br>아무리 비장하게 휘둘러도 휴지는 휴지',
   carehand: '머리 문지르기 쓰다듬기 · 누르기 토닥토닥<br>얼굴 문지르기 눈물·코피 닦기',
   love:'사랑해를 누르면 손가락 하트와 한마디',
@@ -6228,7 +6281,7 @@ $$('.mode').forEach(b => b.addEventListener('click', () => {
 $$('[data-tool]').forEach(b => b.addEventListener('click', () => {
   SFX.unlock();cancelPointer();clearAttacks();G.tool=b.dataset.tool;G.equipTime=G.time;
   $$('[data-tool]').forEach(x => x.classList.toggle('on', x === b));
-  SFX.pop(0); setHint();
+  if(G.tool!=='toy')SFX.pop(0); setHint();
 }));
 $$('[data-care]').forEach(b => {
   const k = b.dataset.care;
@@ -6699,6 +6752,18 @@ a.hand.rotation.set(0, c.hy, 0);
   else if (mood === 'hug') { tx = 0.35; tz = 0.3; }
   if (v.petT > 0) { v.petT -= dt; tz += -v.petX * 0.25; tx += 0.15; }
   if(cf){tx=cf.x;ty=cf.y;tz=cf.z;}
+  if (softToy.glance && !v.dizzy && !v.ouch && v.state==='stand') {
+    tx = lerp(tx, .165 + .16*softToy.vertical, softToy.glance);
+    ty = lerp(ty, .095 + .22*softToy.side, softToy.glance);
+    tz = lerp(tz, -.055, softToy.glance);
+  }
+  // 칼을 보고 겁먹은 얼굴: 고개를 뒤로 빼고 칼 반대쪽으로 돌리며 덜덜 떤다.
+  if (softToy.dread && v === G.v && !v.dizzy && v.ouch<=0 && v.state==='stand') {
+    const d = softToy.dread, k = softToy.knifeSide;
+    tx = lerp(tx, -.10, d*.8) + Math.sin(T*29+1)*.008*d;
+    ty = lerp(ty, -.17*k, d*.7);
+    tz = lerp(tz, .05*k, d*.5) + Math.sin(T*33)*.013*d;
+  }
   v.headPivot.rotation.set(tx + S.hx + idle * 0.3, ty + S.hy, tz + S.hz + idle);
   const sq = S.sq;
   v.head.scale.set(1 - sq * 0.35, 1 + sq, 1 - sq * 0.35);
@@ -6713,6 +6778,7 @@ a.hand.rotation.set(0, c.hy, 0);
   if(cf)open=cf.open;else open=Math.min(open,1-v.squint);
   if (v.state === 'grabbed' || v.state === 'air') open = 1;
   if (v.state === 'down') open = v.stateT < 1.5 ? 0.2 : 0.7;
+  if (softToy.dread && v === G.v && v.state !== 'down') open = lerp(open, 1, softToy.dread);
   open *= 1 - Math.max(blinking, Math.min(1, v.eyeShut * 3));
   v.dizzy = Math.max(0, v.dizzy - dt);
   v.stars.visible = v.dizzy > 0;
@@ -6732,6 +6798,15 @@ a.hand.rotation.set(0, c.hy, 0);
     else if (mood === 'beg') { py = 0.012; ps = 1.15; }
     if(cf){px=cf.px;py=cf.py;ps=1;}
     if (v.ouch > 0) ps = 0.6;
+    if (softToy.glance && !v.dizzy && !v.ouch) {
+      px = lerp(px, .015 + .018*softToy.side, softToy.glance);
+      py = lerp(py, -.020 - .01*softToy.vertical, softToy.glance);
+    }
+    if (softToy.dread && v === G.v && !v.dizzy && v.ouch<=0) {
+      ps = lerp(ps, .55, softToy.dread);
+      px = lerp(px, .014*softToy.knifeSide, softToy.dread*.85);
+      py = lerp(py, -.006, softToy.dread);
+    }
     e.pupilG.position.set(px, py, 0);
     e.pupilG.scale.set(ps,ps,1);
     // 눈썹
@@ -6741,6 +6816,7 @@ a.hand.rotation.set(0, c.hy, 0);
     else if (mood === 'fluster') { br = -e.s * 0.3; by = 0.025; }
     else if (mood === 'beg' || mood === 'cry' || mood === 'hug') { br = -e.s * 0.5; by = 0.012; }
     if(cf){br=e.s>0?-.10:0;by=e.s>0?cf.brow:0;}
+    if (softToy.dread && v === G.v && !cf) { br = lerp(br, -e.s*.45, softToy.dread); by = lerp(by, .032, softToy.dread); }
     if (v.ouch > 0) { br=e.s*(v.hitAge<.14?.52:.38);by=-.018; }
     bi.rotation.z = Math.PI / 2 - br - e.s*v.look.browTilt;
     bi.position.y = damp(bi.position.y, by, 12, dt);
@@ -6759,6 +6835,8 @@ a.hand.rotation.set(0, c.hy, 0);
   else if (mood === 'beg') Object.assign(TG, { open: 0.15, smile: -0.6, smirk: 0, wide: 0.8 }), M.shape = 'frown';
   else if (mood === 'cry') Object.assign(TG, { open: 0.55 + Math.sin(T * 9) * 0.1, smile: -0.9, smirk: 0, wide: 1.2 }), M.shape = 'wail';
   else Object.assign(TG, { open: 0.3, smile: -0.5, smirk: 0, wide: 1 }), M.shape = 'wail';
+  // 칼을 보고 겁먹으면 입을 작게 벌리고 떤다.
+  if (softToy.dread > .2 && v === G.v && v.ouch <= 0 && !cf) { Object.assign(TG, { open: .27 + .06*Math.sin(T*23)*softToy.dread, smile: -.55, smirk: 0, wide: .52 }); M.shape = 'o'; }
   if (v.petT > 0 && v.ouch<=0&&!cf) Object.assign(TG, { open: 0, smile: 0.7, smirk: 0 });
   if (v.state === 'grabbed' || v.state === 'air') Object.assign(TG, { open: 0.85, smile: -0.5, smirk: 0, wide: 1.1 });
 
@@ -7019,6 +7097,7 @@ function updateCamera(dt) {
   camera.position.set(camBase.x+off.x+kd.x*kick+(Math.random()-.5)*sh,camBase.y+off.y+kd.y*kick+(Math.random()-.5)*sh,camBase.z+off.z-G.camDist*push);
   camera.lookAt(G.camTarget.x + off.x + (Math.random() - 0.5) * sh, G.camTarget.y + off.y + (Math.random() - 0.5) * sh, 0);
   camera.updateMatrixWorld();
+  softToy.update(dt);
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -8092,8 +8171,11 @@ const Slapstick = (() => {
       cylinder(frame,V3(.017,-.045,s*.288),V3(.070,-.045,s*.255),.023,rubber);
       const hinge=mesh(new THREE.SphereGeometry(.032,10,8),steel,frame);
       hinge.scale.set(.55,1,1);hinge.position.set(.01,.33,s*.292);
-      const fist=buildFist(false);fist.scale.setScalar(.72);fist.position.set(.087,.16,s*.263);
-      fist.rotation.set(s*PI/2,0,-PI/2);root.add(fist);
+      // 뒷다리 관을 감아쥔 손. 화면 오른쪽 다리는 오른손, 왼쪽 다리는 왼손(거울에 비춘 모양).
+      const holder=new THREE.Group(),turn=new THREE.Group(),size=GRIP_SIZE*.85,hand=buildGripHand(.019/size);
+      holder.position.set(.06,.16,s*.265);holder.quaternion.setFromUnitVectors(V3(0,1,0),V3(0,.725,s*.028).normalize());
+      turn.userData.gripSide=-s;hand.scale.set(size,size,s>0?-size:size);
+      turn.add(hand);holder.add(turn);root.add(holder);
     }
     cylinder(frame,V3(.013,.99,-.292),V3(.013,.99,.292),.019,steel);
     cylinder(frame,V3(.013,.12,-.292),V3(.013,.12,.292),.019,steel);
@@ -9188,7 +9270,8 @@ window.__api=Object.assign(window.__api,{queueCareReply,flipHandTarget,startSoci
     qLeft.premultiply(r.quaternion.clone().invert()); U.tip.quaternion.copy(qLeft);
     U.otherHand.visible = true;
     U.otherHand.position.copy(r.worldToLocal(left.clone().addScaledVector(away, .095)));
-    U.otherHand.quaternion.copy(qLeft);
+    // 왼손 묶음의 +y(검지)는 줄 쪽(목 쪽)을 향한다.
+    U.otherHand.quaternion.copy(qLeft).multiply(new THREE.Quaternion(1, 0, 0, 0));
   }
 
   const oldHit = applyHit;
@@ -12010,6 +12093,17 @@ if (marshmallowButton) {
       width:auto!important; min-width:0!important; min-height:56px!important; touch-action:manipulation!important;
     }
     body.tools-grid #careTools .care-strip > .hold { touch-action:none!important }
+    body:has([data-tool="toy"].on) #ngItemHelp .ng-help-note:only-child::before { display:none }
+    /* Nine hit tools, still two rows. Keep the second row centred. */
+    body.tools-grid #hitTools:not([hidden]) { grid-template-columns:repeat(10,minmax(0,1fr))!important }
+    body.tools-grid #hitTools .tool { grid-column:span 2 }
+    body.tools-grid #hitTools .tool:nth-child(6) { grid-column:2 / span 2 }
+    html:lang(ja) body #hitTools [data-tool=pan],
+    html:lang(en) body #hitTools [data-tool=rope],
+    html:lang(en) body #hitTools [data-tool=tissue] {
+      white-space:normal; overflow-wrap:anywhere; line-height:1; font-size:10px!important;
+    }
+    html:lang(en) body #hitTools [data-tool=tissue] { letter-spacing:-.65px }
 
     /* 내 말풍선(때리기의 욕 · 달래기의 위로 말). 도구칸 바로 위 띠 안, 오른쪽. */
     .dock > .player-bubble, .dock > #careCaption {
@@ -12245,7 +12339,7 @@ function ngPoseHug(v,dt){
   $('#ngContinue').addEventListener('click',()=>{if(introStage==='title')startPlaying();});
   $('#ngRestart').addEventListener('click',()=>{if(introStage==='title')beginIntro();});
 
-  /* Keep the eight-item grid intact; feeding and washing are mode buttons. */
+  /* Feeding and washing are mode buttons. */
   const modes=$('.modes');
   for(const [mode,label] of [['feed','나 먹이기'],['wash','나 씻기기']]){
     const b=document.createElement('button');b.className='mode';b.dataset.mode=mode;
@@ -12298,7 +12392,8 @@ function ngPoseHug(v,dt){
       pan:[['톡','무거운 내려치기'],['좌우로 쓸기','휘두르기'],['위로 쓸기','올려치기'],['좌우로 왕복','연속 공격']],
       bat:[['톡','짧은 스윙'],['좌우로 쓸기','후려치기'],['위로 쓸기','올려치기'],['꾹 눌러 모았다 놓기','풀차지 스윙']],
       chair:[['누른 채 들어 올리기','겨냥'],['아래·옆으로 휘두르며 놓기','의자 공격'],'위로 들기만 하면 공격하지 않습니다'],
-      tissue:[['얼굴에 톡','마시멜로 먹이기']]
+      tissue:[['얼굴에 톡','마시멜로 먹이기']],
+      toy:['톡톡 · 누른 채 드래그']
     },
     care:{
       hand:[['짧게 톡','토닥토닥'],['누른 채 문지르기','쓰다듬기'],['얼굴을 문지르기','눈물·코피 닦기'],'체력 회복'],
@@ -12313,7 +12408,7 @@ function ngPoseHug(v,dt){
   };
 
 
-  const hitOrder=['hand','rope','brick','hammer','pan','bat','chair','tissue'];
+  const hitOrder=['hand','rope','brick','hammer','pan','bat','chair','tissue','toy'];
   const careOrder=['hand','hug','love','thumb','clap','five','bandage','comfort'];
   for(const k of hitOrder){const b=$(`[data-tool="${k}"]`);if(b)$('#hitTools').append(b);}
   for(const k of careOrder){const b=$(`[data-care="${k}"]`);if(b)$('#careTools .care-strip').append(b);}
@@ -12987,7 +13082,7 @@ function ngPoseHug(v,dt){
 
   /* Keep the hand origins out of the torso, then aim sleeves towards the player.
      Real depth testing is kept; arms are not painted through the avatar. */
-  const sleeveCache=new WeakMap();
+  const sleeveCache=new WeakMap(),holderCache=new WeakMap();
   function protectPlayerArms(){
     const v=G.v,core=v?._bodyCloth?.core;if(!core||blocked())return;
     v.root.updateMatrixWorld(true);if(!core.geometry.boundingBox)core.geometry.computeBoundingBox();
@@ -13002,6 +13097,13 @@ function ngPoseHug(v,dt){
       }
       let list=sleeveCache.get(rig);
       if(!list){list=[];rig.traverse(o=>{if(o.userData?.ngSleeve)list.push(o);});sleeveCache.set(rig,list);}
+      // 도구를 쥔 손은 손잡이 둘레로 돌려서, 팔이 화면 아래(쥔 사람 쪽)에서 들어오게 한다.
+      let holders=holderCache.get(rig);
+      if(!holders){holders=[];rig.traverse(o=>{if(o.userData?.gripSide)holders.push(o);});holderCache.set(rig,holders);}
+      if(holders.length){
+        rig.updateMatrixWorld(true);
+        for(const h of holders){const at=h.parent.worldToLocal(camRest(h.userData.gripSide,-1.25)).sub(h.position);h.rotation.y=Math.atan2(-at.z,at.x);}
+      }
       rig.updateMatrixWorld(true);
       for(const sleeve of list){
         const wrist=sleeve.getWorldPosition(V3()),side=wrist.x<0?-1:1,target=camRest(side,-1.25);
@@ -16543,6 +16645,612 @@ window.__MALANGI = {
 };
 })();
 
+
+/* 고무 장난감 칼. 칼끝이 얼굴에 닿기 전까지는 진짜 식칼처럼 굴다가, 닿는 순간 휘청 접힌다.
+   칼 모양, 시선, 겁먹은 얼굴, 볼이 눌리는 것, 머리가 살짝 밀리는 것만 바꾸고
+   타격·회복 판정에는 영향을 주지 않는다. */
+const softToy = (() => {
+  const T=THREE, K=SFX.__ml, pi=Math.PI;
+  const group=parent=>{const g=new T.Group();parent.add(g);return g;};
+  const rig=group(handsRoot), grip=group(rig);
+  rig.name='soft-toy';rig.visible=false;
+  const part=(geo,m,x,y,z)=>{const o=mesh(geo,m,grip,false);o.position.set(x,y,z);return o;};
+  const black=mat('#292735',{roughness:.46}),ivory=mat('#e4e7f0'),chrome=stainless(true);
+  const ball=new T.SphereGeometry(1,18,12);
+  const oval=(m,x,y,z,a,b,c)=>part(ball,m,x,y,z).scale.set(a,b,c);
+  const handle=part(new T.CylinderGeometry(.068,.082,.58,16),black,.28,0,0);
+  handle.rotation.z=-pi/2;
+  oval(black,.565,-.004,0,.083,.084,.083);
+  const collar=part(new T.CylinderGeometry(.077,.076,.066,16),chrome,.015,0,0);
+  collar.rotation.z=pi/2;
+  for(const x of [.093,.545])oval(ivory,x,0,.074,.018,.018,.010);
+  // 손잡이를 감아쥔 손. 검지가 칼날 쪽, 손등이 위.
+  // 다른 도구를 쥔 손과 같은 비율로 키운다. 검지가 칼날 쪽 받침 가까이 오게 손잡이 앞쪽을 쥔다.
+  const HS=GRIP_SIZE*2.2,hand=buildGripHand(.075/HS),wristAt=hand.userData.wrist;
+  hand.scale.setScalar(HS);hand.position.set(.25,0,0);grip.add(hand);
+  const sleeve=buildSleeve(grip,V3(1,-.55,1),12);sleeve.scale.setScalar(2.05);
+  rig.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=false;});
+
+  // 칼날: 길이가 고정된 띠. 고리마다 접선 각도를 받아 이어 붙인다. 칼끝(u=0)이 원점이다.
+  // 단면: 칼등은 두껍고 날 쪽으로 갈수록 얇아지다가 날 끝에서 0이 된다.
+  const N=48,profile=[
+    [-1,0,'#ffffff'],[-.80,.30,'#f2f6fa'],[-.42,.88,'#e2e9f0'],[.70,1,'#cdd6df'],[.95,.78,'#b9c3cd'],[1,0,'#a7b1bc'],
+    [.95,-.78,'#b9c3cd'],[.70,-1,'#cdd6df'],[-.42,-.88,'#e2e9f0'],[-.80,-.30,'#f2f6fa']
+  ], M=profile.length;
+  const geo=new T.BufferGeometry(), pos=new T.BufferAttribute(new Float32Array((N+1)*M*3),3);
+  const glintA=new T.BufferAttribute(new Float32Array((N+1)*M),1);
+  const colors=[],index=[],shape=[],angle=new Float32Array(N+1);
+  for(let i=0;i<=N;i++){
+    const u=i/N;
+    // 칼등은 거의 곧다가 끝에서 살짝 떨어지고, 날은 배가 불렀다가 칼끝으로 날카롭게 올라온다.
+    const top=.058*(1-Math.pow(1-Math.min(1,u/.34),1.75));
+    const heel=1-.30*ease(clamp((u-.93)/.07,0,1));
+    const bottom=-.19*(1-Math.pow(1-Math.min(1,u/.62),1.6))*heel;
+    const thin=Math.min(1,.10+u*8);
+    shape.push([Math.max(.0015,(top-bottom)*.5),.0155*thin,(top+bottom)*.5]);
+    for(let j=0;j<M;j++){
+      const k=i*M+j,next=i*M+(j+1)%M;
+      colors.push(...col(profile[j][2]).toArray());
+      if(i<N)index.push(k,k+M,next,next,k+M,next+M);
+    }
+  }
+  for(let i=1;i<M-1;i++){
+    const k=N*M;
+    index.push(0,i+1,i,k,k+i,k+i+1);
+  }
+  geo.setIndex(index);geo.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setAttribute('aGlint',glintA.setUsage(T.DynamicDrawUsage));
+  // 스테인팬과 같은 쇠 반사. 칼날을 따라 지나가는 번뜩임은 정점마다 빛을 더해서 그린다.
+  const bladeMat=new T.MeshStandardMaterial({vertexColors:true,metalness:.9,roughness:.2,envMap:steelEnv,envMapIntensity:1.05,side:T.DoubleSide});
+  bladeMat.onBeforeCompile=sh=>{
+    sh.vertexShader='attribute float aGlint;\nvarying float vGlint;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n\tvGlint=aGlint;');
+    sh.fragmentShader='varying float vGlint;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n\ttotalEmissiveRadiance+=vec3(1.,.97,.9)*vGlint;');
+  };
+  bladeMat.customProgramCacheKey=()=>'soft-toy-blade-glint';
+  const ribbon=mesh(geo,bladeMat,rig,false);
+  ribbon.frustumCulled=false;
+
+  /* 칼날의 휨은 부호가 있는 두 가지를 더한다. n은 칼끝→손잡이 방향을 화면에서 시계 방향으로 돌린 쪽이다.
+     flap: 손잡이에 물린 채 칼끝이 옆으로 휘는 것. 양수면 칼끝이 손잡이 기준 n 쪽으로 간다. 출렁임·끌림을 맡는다.
+     bow : 칼끝이 얼굴에 눌린 채 손이 밀고 들어올 때 가운데가 불룩해지는 것. 양수면 n 쪽으로 불룩하다.
+     칼끝은 손잡이 쪽보다 몇 프레임 늦게 따라오게 해서, 빠르게 뒤집힐 때 S자를 지나간다. */
+  const LAG=.05,HN=20,hq=new Float32Array(HN),ht=new Float32Array(HN);
+  let hi=0,hn=0,clock=0;
+  function remember(q){hi=(hi+1)%HN;hq[hi]=q;ht[hi]=clock;hn=Math.min(HN,hn+1);}
+  function flapAgo(age){
+    if(hn<2||age<=0)return hq[hi];
+    const want=clock-age;
+    let j=hi;
+    for(let k=1;k<hn;k++){
+      const p=(j-1+HN)%HN;
+      if(ht[p]<=want){const span=ht[j]-ht[p];return span>1e-6?lerp(hq[p],hq[j],(want-ht[p])/span):hq[j];}
+      j=p;
+    }
+    return hq[j];
+  }
+  const OFF=.066,basis=new T.Matrix4(),fx=V3(),fy=V3(-1,0,0),fz=V3();
+  let straight=false;
+  function shapeToy(a,bow,flap,still){
+    const end=V3(.98,-.69,1.65).applyAxisAngle(V3(0,0,1),a).normalize();
+    rig.rotation.z=still ? -a : 0;
+    if(!(still && straight)){
+      straight=still;
+      const aa=still?0:a,bb=still?0:bow;
+      // 넓은 면이 꺾이는 쪽으로 살짝 돌아눕는다. 휘는 방향이 바뀌면 도는 방향도 바뀐다.
+      const lean=bb-.55*(still?0:flap),face=Math.tanh(lean*5),turn=Math.min(1,Math.abs(bb)+.35*Math.abs(still?0:flap));
+      let x=0,y=0;
+      for(let i=0;i<=N;i++){
+        const u=i/N,f=still?0:flapAgo(LAG*(1-u));
+        angle[i]=aa+bb*1.50*Math.tanh((.485-u)*5.1)*ease(clamp((1-u)/.19,0,1))-f*Math.pow(1-u,1.5);
+        const r=angle[i];
+        if(i){
+          const mid=(angle[i-1]+r)*.5;
+          x+=Math.cos(mid)/N;y-=Math.sin(mid)/N;
+        }
+        const [w,d,curve]=shape[i];
+        const pinch=turn*(.18+.31*Math.exp(-(((u-.5)/.24)**2))+.24*ease(clamp((u-.78)/.20,0,1)));
+        for(let j=0;j<M;j++){
+          const [h,z]=profile[j],v=(h*w+curve)*(1-pinch);
+          pos.setXYZ(i*M+j,x+Math.sin(r)*v,y+Math.cos(r)*v,z*d+face*h*w*pinch*.60);
+        }
+      }
+      pos.needsUpdate=true;geo.computeVertexNormals();
+      const offset=OFF*(1-.52*Math.min(1,Math.abs(bb)));
+      grip.position.set(x+Math.sin(aa)*offset,y+Math.cos(aa)*offset,0);grip.rotation.z=-aa;
+    }
+    // 팔은 화면 오른쪽 아래에서 들어온다. 손은 그 팔 끝에서 손잡이를 감아쥔다.
+    fx.set(0,end.y,end.z).normalize();fz.crossVectors(fx,fy);
+    hand.quaternion.setFromRotationMatrix(basis.makeBasis(fx,fy,fz));
+    sleeve.position.copy(wristAt).multiplyScalar(HS).applyQuaternion(hand.quaternion).add(hand.position);
+    sleeve.quaternion.setFromUnitVectors(V3(0,1,0),end);
+  }
+
+  // 번뜩임: 손잡이 쪽에서 칼끝 쪽으로 빛줄기가 지나가고, 칼끝에서 별이 반짝인다.
+  let glintT=-1,glintWait=0,nextGlint=5;
+  const star=document.createElement('div');
+  star.style.cssText='position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;opacity:0;filter:drop-shadow(0 0 6px #fff) drop-shadow(0 0 12px #bfe6ff)';
+  star.innerHTML='<svg viewBox="-50 -50 100 100" width="100%" height="100%" aria-hidden="true"><path d="M0-50Q7-7 50 0Q7 7 0 50Q-7 7-50 0Q-7-7 0-50Z" fill="#fff"/></svg>';
+  star.className='toy-glint';fxLayer.append(star);
+  function paintGlint(dt,L){
+    if(glintWait>0){glintWait-=dt;if(glintWait<=0)glintT=0;}
+    if(glintT<0)return;
+    glintT+=dt/.46;
+    const run=Math.min(1,glintT),c=1.2-1.45*run,on=glintT<1,fade=Math.sin(pi*run);
+    for(let i=0;i<=N;i++){
+      const u=i/N,k=on?Math.exp(-(((u-c)/.075)**2))*fade:0;
+      for(let j=0;j<M;j++){
+        const [h,z]=profile[j];
+        glintA.array[i*M+j]=k*(z>=0?1.25:.3)*(h<-.3?1.35:1);
+      }
+    }
+    glintA.needsUpdate=true;
+    // 빛줄기가 칼끝에 닿을 즈음 별이 튄다.
+    const s=clamp((glintT-.62)/.55,0,1);
+    if(s>0 && s<1){
+      const [x,y]=toScreen(rig.getWorldPosition(V3())),size=clamp(L*.5,30,64)*Math.sin(pi*s)*1.15;
+      star.style.width=star.style.height=size+'px';star.style.margin=(-size/2)+'px 0 0 '+(-size/2)+'px';
+      star.style.transform='translate('+x+'px,'+y+'px) rotate('+(s*80)+'deg)';
+      star.style.opacity=1;
+    }else star.style.opacity=0;
+    if(glintT>1.2){glintT=-1;star.style.opacity=0;}
+  }
+
+  // 출렁임: 고무라 5Hz 남짓으로 여러 번 흔들리다 멎는다. bow는 닿을 때 7Hz쯤으로 '띠요이요잉' 떤다.
+  const OMF=2*pi*5.2,ZF=.11,OMB=2*pi*7.2,ZB=.14,PUSH=8.5;
+  const dyn={fq:0,fv:0,bq:0,bv:0,fT:0,bT:0,sig:1,flip:-9,armed:false,ring:0,limp:0,anchor:1,px:null,py:null,vx:0,vy:0,ax:0,ay:0};
+  function settle(){Object.assign(dyn,{fq:0,fv:0,bq:0,bv:0,fT:0,bT:0,ring:0,limp:0,anchor:1,px:null,py:null,vx:0,vy:0,ax:0,ay:0});hn=0;hq.fill(0);}
+  function integrate(dt,force){
+    let left=Math.min(dt,.05);
+    while(left>1e-7){
+      const h=Math.min(left,1/240);
+      dyn.fv+=(-OMF*OMF*(dyn.fq-dyn.fT)-2*ZF*OMF*dyn.fv+force)*h;dyn.fq+=dyn.fv*h;
+      dyn.bv+=(-OMB*OMB*(dyn.bq-dyn.bT)-2*ZB*OMB*dyn.bv)*h;dyn.bq+=dyn.bv*h;
+      left-=h;
+    }
+    dyn.fq=clamp(dyn.fq,-1.35,1.35);dyn.bq=clamp(dyn.bq,-1.3,1.3);
+    dyn.fv=clamp(dyn.fv,-60,60);dyn.bv=clamp(dyn.bv,-90,90);
+  }
+  // 손이 움직이는 대로 칼끝이 늦게 따라오게 하는 힘. 칼을 곧게 본 칼끝 자리의 가속도를 쓴다.
+  function inertia(x,y,a,dt,L){
+    if(dyn.px===null||dt<1e-4){dyn.px=x;dyn.py=y;dyn.vx=dyn.vy=dyn.ax=dyn.ay=0;return 0;}
+    const vx=(x-dyn.px)/dt,vy=(y-dyn.py)/dt;
+    dyn.ax=lerp(dyn.ax,(vx-dyn.vx)/dt,.5);dyn.ay=lerp(dyn.ay,(vy-dyn.vy)/dt,.5);
+    dyn.px=x;dyn.py=y;dyn.vx=vx;dyn.vy=vy;
+    return clamp(-PUSH*(-dyn.ax*Math.sin(a)+dyn.ay*Math.cos(a))/L,-650,650);
+  }
+  // 출렁이는 크기: 지금 잡힌 모양에서 얼마나 벗어나 흔들리는지. 가만히 휘어 있기만 하면 0이다.
+  const wobble=()=>Math.hypot(dyn.fq-dyn.fT,dyn.fv/OMF)+.8*Math.hypot(dyn.bq-dyn.bT,dyn.bv/OMB);
+
+  /* 소리.
+     꺼낼 때: 칼 뽑는 '스르릉'과 끝의 '챙'. 찌르러 갈 때: '휙'.
+     닿을 때: 고무가 눌리는 '뾱'과 칼날이 떨며 내는 '띠요이요잉'. 끌 때: 고무가 살에 걸렸다 미끄러지는 '끽'.
+     '띠요이요잉'은 화면의 칼날 출렁임 값으로 매 프레임 소리를 움직여서 눈에 보이는 박자와 같이 간다.
+     소리를 만드는 함수는 (컨텍스트, 출력, 시각)을 받는다. 시험할 때 오프라인 컨텍스트에 그대로 그려 본다. */
+  const au=(()=>{
+    const live=()=>{const c=K.ctx;return c&&c.state==='running'&&PREF.sound?c:null;};
+    const panOf=x=>clamp(x/innerWidth*1.1-.55,-.5,.5);
+    let rubber=null;
+    function rubberWave(c){
+      if(rubber&&rubber.c===c)return rubber.w;
+      const n=12,re=new Float32Array(n),im=new Float32Array(n);
+      for(let k=1;k<n;k++)im[k]=Math.pow(k,-1.45)*(k%2?1:.62);
+      rubber={c,w:c.createPeriodicWave(re,im)};return rubber.w;
+    }
+    function envGain(c,dest,t,peak,a,d){
+      const g=c.createGain();g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(peak,t+a);g.gain.setTargetAtTime(0,t+a,d/4);
+      g.connect(dest);return g;
+    }
+    function noiseBuf(c,sec){
+      const len=Math.round(c.sampleRate*sec),b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);
+      for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+      return b;
+    }
+    // 고무가 피부를 문지르며 내는 짧은 '끽'. 음이 살짝 오르고, 끈적하게 걸리는 떨림이 붙는다.
+    function chirp(c,o,t,f0,f1,dur,peak,formant){
+      const osc=c.createOscillator(),lfo=c.createOscillator(),lg=c.createGain();
+      osc.setPeriodicWave(rubberWave(c));
+      osc.frequency.setValueAtTime(f0,t);osc.frequency.exponentialRampToValueAtTime(f1,t+dur*.6);
+      osc.frequency.exponentialRampToValueAtTime(f1*.93,t+dur);
+      lfo.frequency.value=rnd(29,37);lg.gain.value=f0*.035;lfo.connect(lg);lg.connect(osc.frequency);
+      const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=formant;bp.Q.value=1.6;
+      const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3000;
+      osc.connect(bp);bp.connect(lp);lp.connect(envGain(c,o,t,peak,.004,dur));
+      osc.start(t);lfo.start(t);osc.stop(t+dur*2.2);lfo.stop(t+dur*2.2);
+    }
+    function puff(c,o,t,dur,peak,f0,f1){
+      const s=c.createBufferSource(),lp=c.createBiquadFilter();
+      lp.type='lowpass';lp.frequency.setValueAtTime(f0,t);lp.frequency.exponentialRampToValueAtTime(f1,t+dur);
+      s.buffer=noiseBuf(c,dur*1.6);s.connect(lp);lp.connect(envGain(c,o,t,peak,.002,dur));s.start(t);s.stop(t+dur*1.6);
+    }
+    // 칼끝이 볼에 닿는 '뾱': 말랑한 둔탁함 + 고무 끽 + 살갗 스치는 바람.
+    function squish(c,o,t,power){
+      const p=clamp(power,.4,1.2);
+      const thump=c.createOscillator();thump.type='sine';
+      thump.frequency.setValueAtTime(172*rnd(.95,1.05),t);thump.frequency.exponentialRampToValueAtTime(94,t+.085);
+      thump.connect(envGain(c,o,t,.22*p,.003,.10));thump.start(t);thump.stop(t+.22);
+      const f=rnd(500,560)*(.92+.12*p);
+      chirp(c,o,t+.004,f,f*1.32,.068,.11*p,1350);
+      puff(c,o,t,.032,.05*p,1700,520);
+    }
+    function squeak(c,o,t,pitch,power){
+      chirp(c,o,t,pitch,pitch*1.18,rnd(.038,.056),.085*clamp(power,.3,1),rnd(1550,1900));
+    }
+    // 칼 뽑는 소리: 쇠가 긁히는 '스르르'가 올라가다 '챙' 하고 맑게 울린다.
+    function shing(c,o,t){
+      const n=c.createBufferSource();n.buffer=noiseBuf(c,.5);
+      const scrape=c.createGain();scrape.gain.setValueAtTime(0,t);scrape.gain.linearRampToValueAtTime(.16,t+.05);
+      scrape.gain.setValueAtTime(.16,t+.2);scrape.gain.exponentialRampToValueAtTime(.001,t+.34);
+      const grind=c.createGain(),lfo=c.createOscillator(),lg=c.createGain();
+      grind.gain.value=.65;lfo.frequency.value=41;lg.gain.value=.35;lfo.connect(lg);lg.connect(grind.gain);
+      for(const [f0,f1,q] of [[2200,5600,7],[3500,7800,10]]){
+        const bp=c.createBiquadFilter();bp.type='bandpass';bp.Q.value=q;
+        bp.frequency.setValueAtTime(f0,t);bp.frequency.exponentialRampToValueAtTime(f1,t+.3);
+        n.connect(bp);bp.connect(grind);
+      }
+      grind.connect(scrape);scrape.connect(o);
+      n.start(t);n.stop(t+.5);lfo.start(t);lfo.stop(t+.5);
+      const r0=t+.27,lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=9000;lp.connect(o);
+      for(const [f,dec,amp] of [[2150,.85,.05],[3390,.65,.04],[4975,.5,.03],[6880,.34,.018],[8620,.24,.009]]){
+        for(const det of [-1.2,1.2]){
+          const osc=c.createOscillator();osc.type='sine';osc.frequency.value=f+det*f/2150;
+          const eg=c.createGain();eg.gain.setValueAtTime(0,r0);eg.gain.linearRampToValueAtTime(amp,r0+.004);
+          eg.gain.setTargetAtTime(0,r0+.004,dec/4.5);osc.connect(eg);eg.connect(lp);osc.start(r0);osc.stop(r0+dec*1.4);
+        }
+      }
+    }
+    // '띠요이요잉' 목소리. 계속 켜 두고 매 프레임 크기·음높이를 맞춘다. 프레임이 끊기면 0.1초 뒤 저절로 꺼진다.
+    function voice(c,o){
+      const pan=c.createStereoPanner?c.createStereoPanner():null,amp=c.createGain();
+      amp.gain.value=0;
+      if(pan){amp.connect(pan);pan.connect(o);}else amp.connect(o);
+      const body=c.createOscillator(),over=c.createOscillator(),og=c.createGain(),twang=c.createOscillator();
+      const wah=c.createBiquadFilter(),tg=c.createGain();
+      body.type='sine';over.type='sine';og.gain.value=.13;twang.type='triangle';
+      wah.type='lowpass';wah.Q.value=5;wah.frequency.value=700;tg.gain.value=0;
+      body.connect(amp);over.connect(og);og.connect(amp);twang.connect(wah);wah.connect(tg);tg.connect(amp);
+      const f0=rnd(292,318);
+      body.frequency.value=twang.frequency.value=f0;over.frequency.value=f0*2;
+      body.start();over.start();twang.start();
+      const set=(param,v,t,tc)=>{param.cancelScheduledValues(t);param.setTargetAtTime(v,t,tc);};
+      let quiet=true;
+      return {
+        frame(t,st,x){
+          const level=clamp((st.wob-.03)*1.25,0,1),gain=.12*st.ring*Math.pow(level,1.2);
+          // 조용한 동안에는 손대지 않는다.
+          if(gain<1e-4 && quiet)return;
+          quiet=gain<1e-4;
+          const pitch=f0*(1+.15*Math.tanh((st.fq-st.fT)*1.5)+.24*Math.tanh((st.bq-st.bT)*1.8));
+          set(amp.gain,gain,t,.012);amp.gain.setTargetAtTime(0,t+.1,.03);
+          set(body.frequency,pitch,t,.006);set(twang.frequency,pitch,t,.006);set(over.frequency,pitch*2,t,.006);
+          set(wah.frequency,620+1300*clamp((Math.abs(st.fv)/OMF+Math.abs(st.bv)/OMB)*1.1,0,1),t,.01);
+          set(tg.gain,.5*st.ring*level,t,.01);
+          if(pan)set(pan.pan,x,t,.03);
+        },
+        stop(t){
+          amp.gain.cancelScheduledValues(t);amp.gain.setTargetAtTime(0,t,.015);
+          for(const n of [body,over,twang])n.stop(t+.12);
+        }
+      };
+    }
+    let wob=null;
+    return {
+      contact(x,power){const c=live();if(c)squish(c,K.out(panOf(x),.035),c.currentTime,power);},
+      squeak(x,speed,power){const c=live();if(c)squeak(c,K.out(panOf(x),.02),c.currentTime,560+520*clamp(speed,0,1),power);},
+      shing(x){const c=live();if(c)shing(c,K.out(panOf(x),.12),c.currentTime);},
+      whoosh(x){if(live())SFX.whoosh(panOf(x),false);},
+      gasp(x){
+        const c=live();if(!c||!K.voice||!G.v)return;
+        K.voice(c.currentTime+.01,{pitch:(G.v.look.pitch||170)*2.05,dur:.13,peak:.2,vowel:[270,2290],bend:.22,pan:panOf(x),rough:.2,wet:.08});
+      },
+      frame(x,st){
+        const c=live();
+        if(!c){if(wob&&K.ctx){wob.stop(K.ctx.currentTime);}wob=null;return;}
+        if(!wob)wob=voice(c,K.out(0,.05));
+        wob.frame(c.currentTime,st,panOf(x));
+      },
+      stop(){if(wob&&K.ctx)wob.stop(K.ctx.currentTime);wob=null;},
+      lab:{squish,squeak,shing,voice}
+    };
+  })();
+
+  const label=document.createElement('div');
+  label.style.cssText='position:fixed;pointer-events:none;white-space:nowrap;font:1000 26px/1 var(--body);color:#fff9da;paint-order:stroke fill;-webkit-text-stroke:.16em #28305a;text-shadow:0 2px #28305a';
+  label.className='toy-bop';label.hidden=true;fxLayer.append(label);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const step01=(a,b,t)=>ease(clamp((t-a)/(b-a),0,1));
+  let action=null,waiting=null,pose=null,glance=0,side=0,vertical=0,age=0,last=-10,chain=0,dimple=null;
+  // 겁: 칼을 꺼낼 때마다 다시 겁먹고, 칼끝이 처음 닿는 순간 풀린다.
+  let dread=0,scared=false,revealed=false,knifeSide=1,sweatAt=0,gasped=false,equipStamp=null;
+  const allowed=()=>G.v && !G.ngIntro && !G.editing && !document.hidden && G.mode==='hit' &&
+    G.tool==='toy' && ['stand','down'].includes(G.v.state) && !G.v._impactV2 && !G.v._slapMotion &&
+    !window.__SC_FULLNESS_V1.busy(G.v) && !document.querySelector('.modal:not([hidden])');
+  // 잠깐 멈출 때(화면을 내렸을 때, 창이 떴을 때 등): 하던 동작만 끊는다. 다시 보이면 꺼내는 연출을 되풀이하지 않는다.
+  function pause(){
+    action=waiting=pose=dimple=null;glance=side=vertical=chain=0;last=-10;
+    glintT=-1;glintWait=0;star.style.opacity=0;
+    label.hidden=true;rig.visible=false;straight=false;settle();au.stop();
+  }
+  // 칼을 내려놓을 때(다른 도구·다른 모드): 다음에 꺼내면 처음부터 다시 겁먹는다.
+  function reset(){
+    pause();age=0;dread=0;scared=revealed=gasped=false;
+  }
+  function start(id,x,y,target){
+    // 새로 누르면 튕겨 돌아오던 동작을 끊고 바로 간다. 지난 입력을 쌓아 두지 않는다.
+    const contact=!action ? .13 : action.touched ? .085 : Math.max(.001,action.contact-action.t);
+    chain=G.time-last<.46?Math.min(1,chain+.31):0;
+    last=G.lastAct=G.time;label.hidden=true;
+    action={actor:G.v,id,target,t:0,from:pose,touched:false,free:null,whooshed:false,
+      x0:x,y0:y,x,y,cx:x,cy:y,fx:0,fy:0,drag:false,stuck:false,slid:0,lastSqueak:-1,
+      inside:true,lastX:x,lastY:y,
+      contact,tilt:rnd(.06,.32),force:rnd(.924,1.009)+chain*.045};
+    dyn.limp=0;
+    G.v._mutterLeft=Math.max(1.65,G.v._mutterLeft||0);
+  }
+  function press(e,target){
+    if(!allowed()||e.button>0||e.isPrimary===false)return;
+    const {pointerId:id,clientX:x,clientY:y}=e;
+    if(!target){waiting={id,x,y,moved:false};return;}
+    waiting=null;start(id,x,y,target);
+  }
+  // 캔버스가 이미 포인터를 잡고 있다. 마지막 위치만 적어 둔다.
+  canvas.addEventListener('pointermove',e=>{
+    const s=waiting||action;
+    if(!s||s.id!==e.pointerId)return;
+    s.x=e.clientX;s.y=e.clientY;
+    if(s===waiting){s.moved=true;return;}
+    if(!s.drag && Math.hypot(s.x-s.x0,s.y-s.y0)>4){
+      s.drag=true;
+      if(s.touched && pose){s.cx=pose.x;s.cy=pose.y;}
+    }
+  });
+  canvas.addEventListener('pointerup',e=>{
+    if(waiting?.id===e.pointerId)waiting=null;
+    if(action?.id===e.pointerId)action.id=null;
+  });
+  for(const name of ['lostpointercapture','pointercancel']){
+    canvas.addEventListener(name,e=>{
+      if(waiting?.id===e.pointerId)waiting=null;
+      if(action?.id===e.pointerId)pause();
+    });
+  }
+  // 칼끝은 손가락을 늦게 따라온다. 얼굴 위에서는 고무가 살에 걸려 있다가, 손이 충분히 앞서면 미끄러지며 따라붙는다.
+  function track(s,dt,L,width,floor){
+    if(!s.drag)return toScreen(hitWorld(s.target));
+    if(s.released)return [s.cx,s.cy];
+    if(s.id===null)s.released=true;
+    const x=clamp(s.x,6,width-8),y=clamp(s.y,16,floor+5);
+    const dx=x-s.cx,dy=y-s.cy,distance=Math.hypot(dx,dy);
+    const onSkin=s.inside && s.touched && s.free===null;
+    if(s.stuck && (!onSkin || distance>.15*L)){
+      s.stuck=false;
+      if(onSkin && s.t-s.lastSqueak>.07){s.lastSqueak=s.t;au.squeak(s.cx,distance/(.4*L),.75);dyn.fv+=(dyn.fq>0?-1:1)*6;}
+    }
+    if(!s.stuck){
+      const k=Math.min(Math.exp(-(onSkin?26:18)*dt),.36*L/Math.max(.001,distance));
+      const ox=s.cx,oy=s.cy;
+      s.cx=x-k*dx;s.cy=y-k*dy;
+      const moved=Math.hypot(s.cx-ox,s.cy-oy);
+      if(onSkin){
+        // 계속 미끄러지는 동안에도 일정 거리마다 '끽'.
+        s.slid+=moved;
+        const speed=moved/Math.max(dt,1e-3)/(4*L);
+        if(s.slid>.26*L*rnd(.8,1.2) && s.t-s.lastSqueak>.06){s.slid=0;s.lastSqueak=s.t;au.squeak(s.cx,speed,.35+.65*clamp(speed*1.6,0,1));}
+        if(Math.hypot(x-s.cx,y-s.cy)<.035*L)s.stuck=true;
+      }
+    }
+    const scale=Math.max(.36*L,distance);
+    s.fx=damp(s.fx,(x-s.cx)/scale,27,dt);s.fy=damp(s.fy,(y-s.cy)/scale,27,dt);
+    const vx=s.cx-s.lastX,vy=s.cy-s.lastY,ds=Math.hypot(vx,vy);
+    if(ds>=2){
+      s.lastX=s.cx;s.lastY=s.cy;
+      G.lastAct=G.time;s.actor._mutterLeft=Math.max(s.actor._mutterLeft||0,1.4);
+      const hit=pick3D(s.cx,s.cy);
+      s.inside=!!hit;
+      if(hit && s.free===null)s.spot=hit;
+    }
+    return [s.cx,s.cy];
+  }
+  // 칼끝이 닿을 때 머리가 살짝 밀린다.
+  function nudge(x,y,power,L){
+    const S=G.v?.spring;if(!S)return;
+    const [hx,hy]=toScreen(G.v.headMesh.getWorldPosition(V3()));
+    const across=clamp((x-hx)/(.55*L),-1,1),down=clamp((y-hy)/(.55*L),-1,1);
+    S.vy-=across*1.25*power;S.vz-=across*.42*power;S.vx-=down*.55*power;
+  }
+  // 누르는 동안 볼이 칼끝 자리에서 쏙 들어간다. 떼면 볼 잡기와 같은 스프링으로 말랑하게 튀어나온다.
+  function pressFace(spot,depth){
+    const v=G.v;
+    if(!v||!spot||spot.part!=='head'||!spot.dir||depth<=0){dimple=null;return;}
+    v.grabDir.copy(spot.dir);v.grabOff.copy(spot.dir).multiplyScalar(-depth);v.grabVel.set(0,0,0);v.headDirty=true;
+    dimple=spot;
+  }
+  // 겁먹었을 때 관자놀이에서 땀이 흐른다.
+  function sweat(n){
+    const v=G.v;if(!v?.headWorld)return;
+    for(let i=0;i<n;i++){
+      const s=i%2?1:-1,at=v.headWorld(V3(s*.62,.42,.66).normalize());
+      spawnDrop(at,V3(s*rnd(.05,.18),rnd(-.05,.12),rnd(.05,.15)),'sweat',rnd(.009,.013));
+    }
+  }
+  canvas.addEventListener('webglcontextlost',pause);
+  function update(dt){
+    if(G.tool!=='toy'||G.mode!=='hit'){if(age||rig.visible||action||waiting||dread)reset();return;}
+    // 칼 단추를 다시 누르면 새로 꺼낸 것으로 본다.
+    if(G.equipTime!==equipStamp){equipStamp=G.equipTime;reset();}
+    if(!allowed() || (action && (action.actor!==G.v || !isAttached(action.target.obj,G.v.root)))){pause();return;}
+    if(waiting?.moved){
+      waiting.moved=false;
+      const target=pick3D(waiting.x,waiting.y);
+      if(target){start(waiting.id,waiting.x,waiting.y,target);waiting=null;}
+    }
+    rig.visible=true;
+    const first=age===0;
+    age+=dt;clock+=dt;
+    const width=innerWidth,height=innerHeight;
+    const z=.82,unit=G.viewH/height*(camera.position.z-z)/G.camDist;
+    const floor=Math.min($('.dock').getBoundingClientRect().top-8,toScreen(V3(0,.035,z))[1]);
+    const L=Math.min(width*.282,Math.max(48,Math.min(182,.435/unit)),floor*.36);
+    const [hx,hy]=toScreen(G.v.headMesh.getWorldPosition(V3()));
+    const rest={x:width/2+Math.min(width*.196,L*1.08),y:floor-L*1.64+Math.sin(G.time*2.3)*.022*L,a:.976+.035*Math.sin(G.time*1.74)};
+    // 꺼낼 때: 화면 밖 오른쪽 아래에서 얼굴 앞으로 칼끝을 쑥 들이밀고, 잠깐 멈췄다가 제자리로 내려간다.
+    // 칼끝은 볼 옆에서 얼굴 한가운데를 겨누고, 칼자루와 손까지 화면 안에 다 들어오게 둔다.
+    let p={x:rest.x,y:rest.y,a:rest.a};
+    if(!reduced.matches && age<1.6){
+      const pa=.92,px=clamp(hx+L*.55,L*.3,width-L*(1.58*Math.cos(pa)+.3)),py=clamp(hy+L*.32,56,floor-L*(1.58*Math.sin(pa)+.25));
+      const enter=1-Math.pow(1-clamp(age/.3,0,1),3),leave=step01(1.05,1.55,age);
+      const sx=width+L*.4,sy=floor+L*.15;
+      p={x:lerp(lerp(sx,px,enter),rest.x,leave),y:lerp(lerp(sy,py,enter),rest.y,leave),a:lerp(lerp(1.2,pa,enter),rest.a,leave)};
+    }
+    if(first){
+      au.shing(width*.8);
+      if(!reduced.matches){glintT=-1;glintWait=.3;}
+    }
+    // 처음 들이밀어 멈출 때 캐릭터가 '힉!' 하고 겁먹는다.
+    // 칼이 얼굴 앞에 멈추고 '챙' 울린 뒤 한 박자 늦게 '힉!'.
+    if(!gasped && age>=(reduced.matches?.05:.42)){
+      gasped=true;
+      // 쓰러져 있을 때는 겁먹지 않는다.
+      if(!revealed && G.v.state==='stand'){scared=true;au.gasp(hx);sweat(2);sweatAt=G.time;}
+    }
+    let pinned=false,anchorT=1,depth=0;
+    dyn.fT=0;dyn.bT=0;
+    const s=action;
+    if(s){
+      const [x,y]=track(s,dt,L,width,floor);
+      const low=step01(floor-.83*L,floor,y);
+      s.t+=dt;
+      const t=s.t-s.contact;
+      const turn=s.free===null ? 1 : 1-step01(0,.28,t-s.free);
+      const a=s.tilt-low*1.10+turn*(s.fy*.38*(1-low*.78)+s.fx*.05);
+      const ca=Math.cos(a),sa=Math.sin(a);
+      if(t<0){
+        // 찌르기: 살짝 뒤로 뺐다가 곧게 찌른다. 이때까지 칼날은 꼿꼿하다.
+        const from=s.from||rest,f=clamp(s.t/s.contact,0,1);
+        const back=Math.sin(pi*clamp(f/.55,0,1))*.24*L,move=step01(.22,1,f);
+        p={x:lerp(from.x,x,move)+ca*back,y:lerp(from.y,y,move)+sa*back,a:lerp(from.a,a,step01(0,.6,f))};
+        anchorT=1-step01(.45,1,f);dyn.anchor=anchorT;
+        if(!s.whooshed && f>.25){s.whooshed=true;au.whoosh(x);}
+      }else{
+        if(!s.touched){
+          s.touched=true;s.pulse=s.t;s.labelY=y;
+          // 어느 쪽으로 꺾일지: 끌면서 닿았으면 끄는 쪽으로, 연타면 번갈아, 아니면 그때그때.
+          const shear=-(s.fx*-sa+s.fy*ca);
+          if(s.drag && Math.abs(shear)>.12)dyn.sig=shear>0?-1:1;
+          else if(chain>0)dyn.sig=Math.random()<.72?-dyn.sig:dyn.sig;
+          else dyn.sig=Math.random()<.5?-1:1;
+          dyn.armed=false;dyn.limp=1;dyn.ring=1;
+          const onFace=!s.drag || pick3D(x,y);
+          if(onFace){au.contact(x,s.force+chain*.25);nudge(x,y,.8+.4*chain,L);s.spot=s.drag?onFace:s.target;}
+          else s.inside=false;
+          revealed=true;scared=false;
+          GameLocale.text(label, GameLocale.translate('복…').replace('…',''),true);
+          const byFace=Math.abs(y-hy)<L*1.2;
+          let space=byFace?Math.max(hx+L*1.17,x+.56*L):x-.69*L;
+          // 화면이 낮으면 대사 말풍선이 얼굴 옆에 있을 수 있다.
+          if(bubble.classList.contains('show')){
+            const box=bubble.getBoundingClientRect();
+            const overlaps=y>box.top-24 && y-.49*L<box.bottom+24 && space>box.left-48 && space<box.right+48;
+            if(overlaps)space=hx+((box.left+box.right)*.5>=hx ? -1 : 1)*1.17*L;
+          }
+          label.style.left=clamp(space,42,width-42)+'px';
+          label.style.fontSize=clamp(L*.24,19,32)+'px';
+          label.hidden=!s.inside;
+        }
+        if(s.id===null && t>=.17 && s.free===null){
+          s.free=t;
+          // 눌려 있던 칼날이 풀리면서 칼끝이 튕겨 나간다.
+          dyn.fv+=dyn.sig*Math.abs(dyn.bq)*26;
+          dyn.ring=Math.max(dyn.ring,.45);
+        }
+        const r=s.free===null?0:t-s.free;
+        // 닿고 나서 아주 잠깐은 진짜 칼처럼 꼿꼿하게 박혀 있다가 접힌다.
+        const slump=step01(.17,.64,t),load=step01(.045,.12,t);
+        if(s.free===null){
+          pinned=true;anchorT=0;
+          // 손가락이 칼끝보다 앞선 만큼: 칼날 방향(밀기·당기기)과 옆 방향(끌기)으로 나눈다.
+          const lead=s.fx*ca+s.fy*sa,shear=-(s.fx*-sa+s.fy*ca);
+          dyn.fT=clamp(1.05*shear,-1,1)*load;
+          const mag=clamp((s.force+slump*.084)*load*(1-.9*clamp(lead*2.2,0,1))+load*.34*Math.max(0,-lead),0,1.25);
+          // 당겨서 펴졌다가 다시 밀리면 그때 휘어 있는 쪽이나 아무 쪽으로 새로 꺾인다.
+          if(s.drag && load>=1 && mag<.3)dyn.armed=true;
+          else if(dyn.armed && mag>.45){
+            dyn.armed=false;
+            const was=dyn.sig;
+            dyn.sig=Math.abs(dyn.fq)>.35?(dyn.fq>0?-1:1):(Math.random()<.5?-1:1);
+            if(dyn.sig!==was){dyn.flip=clock;dyn.ring=Math.max(dyn.ring,.55);}
+          }
+          // 옆으로 세게 끌면 반대쪽으로 '뾱' 뒤집힌다.
+          const want=dyn.fT>.12?-1:dyn.fT<-.12?1:0;
+          if(want && want!==dyn.sig && (Math.abs(dyn.bq)<.2 || Math.abs(dyn.fT)>.55) && clock-dyn.flip>.16){
+            dyn.sig=want;dyn.flip=clock;dyn.ring=Math.max(dyn.ring,.7);
+            if(s.inside && s.t-s.lastSqueak>.05){s.lastSqueak=s.t;au.squeak(x,.55,.9);}
+          }
+          dyn.bT=dyn.sig*mag*.84;
+          // 꼿꼿하게 박힌 순간 볼이 제일 깊이 눌리고, 칼날이 접히면 조금 풀린다.
+          depth=s.inside?(.02*(1-load)+(.010+.014*Math.min(1,Math.abs(dyn.bq)))*load):0;
+        }else{
+          dyn.fT=.10*Math.cos(a);
+        }
+        const back=step01(0,.16,r),home=step01(.22,.58,r);
+        p={x:lerp(x+back*L*.245,rest.x,home),y:lerp(y+L*((s.drag ? 0 : slump*.12*(1-low))-.15*back),rest.y,home),
+          a:lerp(a-.10*back,rest.a,home)};
+        if(t<.32){
+          const f=clamp(t/.31,0,1);
+          if(t>.16 && s.id!==null && !s.heldLabel){s.heldLabel=true;GameLocale.text(label,'복…');}
+          label.style.top=Math.max(45,s.labelY-L*(.24+.245*easeOut(f)))+'px';
+          label.style.transform='translate(-50%,-50%) rotate(-10deg) scale(' + (.77+.34*Math.sin(f*pi)+.19*step01(0,.17,f)) + ')';
+          label.style.opacity=1-step01(.54,1,f);
+        }else label.hidden=true;
+        if(r>.86){action=null;p={x:rest.x,y:rest.y,a:rest.a};}
+      }
+    }
+    pressFace(depth>0 ? s.spot : null,depth);
+    // 들키기 전(칼을 꺼내 든 뒤, 찌르러 가는 동안)에는 칼날이 꼿꼿하다. 남아 있던 출렁임도 바로 잡는다.
+    const stiff=!dyn.limp;
+    if(stiff){
+      const k=Math.exp(-34*dt);
+      dyn.fq*=k;dyn.fv*=k;dyn.bq*=k;dyn.bv*=k;
+    }
+    integrate(dt,stiff?0:inertia(p.x,p.y,p.a,dt,L));
+    if(stiff)inertia(p.x,p.y,p.a,dt,L);
+    dyn.ring*=Math.exp(-dt/.34);
+    remember(dyn.fq);
+    if(!s || s.free!==null || s.t>=s.contact)dyn.anchor=damp(dyn.anchor,anchorT,32,dt);
+    glance=damp(glance,s?.touched ? 1 : 0, s ? 7 : 5, dt);
+    if(glance<.001)glance=0;
+    const follow=s?.drag && s.free===null;
+    side=damp(side,follow ? clamp((s.cx-width/2)/L-.18,-1.45,.75) : 0,12,dt);
+    vertical=damp(vertical,follow ? clamp((s.cy-height*.31)/L,-1.1,1) : 0,12,dt);
+    // 겁먹은 얼굴: 들키기 전까지 유지되다가 닿는 순간 싹 풀린다.
+    dread=damp(dread,scared&&!revealed?1:0,scared&&!revealed?9:11,dt);
+    if(dread<.002)dread=0;
+    knifeSide=p.x>=hx?1:-1;
+    if(dread>.5 && G.time-sweatAt>1.5){sweatAt=G.time;sweat(1);}
+    // 겁먹은 동안은 혼잣말을 하지 않는다.
+    if(dread>.05)G.v._mutterLeft=Math.max(G.v._mutterLeft||0,.6);
+    const wob=wobble();
+    const still=!action && wob<.002 && Math.abs(dyn.fq)<.002 && Math.abs(dyn.bq)<.002 && Math.abs(flapAgo(LAG)-dyn.fq)<.002;
+    if(still){dyn.fq=dyn.fv=dyn.bq=dyn.bv=0;dyn.limp=0;}
+    shapeToy(p.a,dyn.bq,still?0:dyn.fq,still);
+    pose={x:p.x,y:p.y,a:p.a};
+    // 칼끝이 떨어져 있을 때는 손을 제자리에 두고 칼끝이 출렁인다.
+    if(dyn.anchor>.001 && !still){
+      const gx=Math.cos(p.a)+Math.sin(p.a)*OFF,gy=-Math.sin(p.a)+Math.cos(p.a)*OFF;
+      p.x+=L*(gx-grip.position.x)*dyn.anchor;
+      p.y-=L*(gy-grip.position.y)*dyn.anchor;
+    }
+    rig.position.copy(planePoint(p.x,p.y,z));rig.scale.setScalar(unit*L);
+    rig.updateMatrixWorld(true);
+    // 들고만 있어도 가끔 칼날이 번뜩인다.
+    if(!action && !reduced.matches){nextGlint-=dt;if(nextGlint<=0){nextGlint=rnd(4.5,7);if(glintT<0)glintT=0;}}
+    paintGlint(dt,L);
+    au.frame(p.x,{wob,ring:dyn.ring,fq:dyn.fq,fT:dyn.fT,bq:dyn.bq,bT:dyn.bT,fv:dyn.fv,bv:dyn.bv});
+  }
+  return {press,update,reset,pause,get glance(){return glance;},get side(){return side;},get vertical(){return vertical;},
+    get dread(){return dread;},get knifeSide(){return knifeSide;},__dyn:dyn,__au:au};
+})();
 
 function boot() {
   fit();
