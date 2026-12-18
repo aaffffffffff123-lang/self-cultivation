@@ -497,7 +497,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=4"></script>
+<script src="messages.js?v=5"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
 </head>
 <body>
@@ -807,7 +807,7 @@ document.getElementById('retryGame').onclick=()=>location.reload();
 })();
 addEventListener('unhandledrejection', e => {
   const guard = window.__bootGuard;
-  if (!guard || guard.ready) return;
+  if (!guard || guard.ready || guard.failed) return;
 
   guard.failed = true;
 
@@ -1879,14 +1879,7 @@ function orient(obj, fwd, up) {
   obj.quaternion.setFromRotationMatrix(_m4);
 }
 
-let renderer;
 const canvas = $('#world');
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-} catch (e) {
-  $('#fallback').style.display = 'flex';
-  throw e;
-}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.shadowMap.enabled = true;
@@ -17271,9 +17264,26 @@ if (document.fonts && document.fonts.ready) {
 
 </script>
 <script>
+let renderer;
 (function(){
   let run=false;
-  function start(){if(run)return;run=true;try{const s=document.createElement('script');s.textContent=document.getElementById('gameSource').textContent;document.body.appendChild(s);}catch(e){window.showGameError('게임을 시작하지 못했어요.',e.message);}}
+  function start(){
+    if(run)return;
+    run=true;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('world'), antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      window.__bootGuard.failed = true;
+      console.warn('WebGL', e);
+      window.showGameError('3D 화면을 시작할 수 없어요.', 'WebGL을 지원하는 브라우저에서 다시 열어 주세요.');
+      return;
+    }
+    try {
+      const s=document.createElement('script');
+      s.textContent=document.getElementById('gameSource').textContent;
+      document.body.appendChild(s);
+    } catch(e) { window.showGameError('게임을 시작하지 못했어요.',e.message); }
+  }
   const sources=['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js','https://unpkg.com/three@0.128.0/build/three.min.js'];
   function load(i){if(window.THREE){start();return;}if(i>=sources.length){window.showGameError('나를 떠올리지 못했어요.','인터넷 연결이나 외부 콘텐츠 허용 상태를 확인한 뒤 다시 열어 주세요. 저장된 외모는 지워지지 않았어요.');return;}
     const script=document.createElement('script');let settled=false;const end=()=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;if(window.THREE)start();else{script.remove();load(i+1);}};
