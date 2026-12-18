@@ -5470,7 +5470,8 @@ function impactResponse(v,h,P,onHead,localForce){
   }
 }
 function updateImpactResponse(v,dt){
-  for(let i=v.impacts.length-1;i>=0;i--){const f=v.impacts[i];f.age+=dt;const t=Math.max(0,f.age-f.hold)/f.dur;f.level=t<1?Math.exp(-t*4)*Math.cos(t*4.5):0;if(t>=1)v.impacts.splice(i,1);v.headDirty=true;}
+  // 새 충돌의 변형은 impactResponse에서 설정한다. 시간이 멈춘 프레임의 같은 좌표를 재생성하지 않는다.
+  if(dt>0)for(let i=v.impacts.length-1;i>=0;i--){const f=v.impacts[i];f.age+=dt;const t=Math.max(0,f.age-f.hold)/f.dur;f.level=t<1?Math.exp(-t*4)*Math.cos(t*4.5):0;if(t>=1)v.impacts.splice(i,1);v.headDirty=true;}
   for(let i=v.bodyImpulse.length-1;i>=0;i--){const b=v.bodyImpulse[i];b.delay-=dt;if(b.delay<=0){v.spring.bvx+=b.x;v.spring.bvz+=b.z;v.bodyImpulse.splice(i,1);}}
   let left=dt;while(left>1e-7){const h=Math.min(left,1/120);v.recoilVel.addScaledVector(v.recoil,-64*h).multiplyScalar(Math.exp(-9*h));v.recoil.addScaledVector(v.recoilVel,h);left-=h;}
   v.recoil.x=clamp(v.recoil.x,-.48,.48);v.recoil.z=clamp(v.recoil.z,-.25,.20);
@@ -7033,14 +7034,27 @@ function step(dt) {
   if(G.editing)return;
   G.time += dt;
   const v = G.v;
+  // 잽이 만든 히트스톱 중에는 반대 주먹만 진행시킨다. 슬로모션은 양손에 계속 적용한다.
+  const heldJab=G.hitstop>0 && G.attacks.find(a=>a.kind==='jab' && a.holdsStop && a.t===a.k.contact);
+  const handDt=dt*(G.slowmo>0?.35:1);
   let simDt = dt;
   if(G.hitstop>0){const used=Math.min(dt,G.hitstop);G.hitstop=Math.max(0,G.hitstop-dt);simDt=dt-used;}
   if (G.slowmo > 0) { G.slowmo -= dt; simDt *= 0.35; }
   for (let i = G.attacks.length - 1; i >= 0; i--) {
     const a=G.attacks[i];
     if(a.v!==G.v||!isAttached(a.target.obj,G.v.root)){G.attacks.splice(i,1);hideRig(a);continue;}
-    a.t += simDt;
-    if (!a.hitDone && a.t >= a.k.contact) { a.t = a.k.contact; poseAttack(a); doContact(a); continue; }
+    const opposite=heldJab && a.kind==='jab' && a.side!==heldJab.side;
+    a.t += opposite ? handDt : simDt;
+    if (!a.hitDone && a.t >= a.k.contact) {
+      // 먼저 맞은 주먹이 멈춘 동안 다음 타격을 중복 판정하지 않는다.
+      if(a.kind==='jab' && G.hitstop>0 && G.attacks.some(b=>b!==a && b.holdsStop && b.t===b.k.contact)){
+        a.t=a.k.contact-.009;
+      }else{
+        a.t=a.k.contact; poseAttack(a); doContact(a);
+        if(a.kind==='jab' && G.hitstop>0) a.holdsStop=true;
+        continue;
+      }
+    }
     poseAttack(a);
     if (a.t >= a.k.dur) { G.attacks.splice(i, 1); hideRig(a); }
   }
