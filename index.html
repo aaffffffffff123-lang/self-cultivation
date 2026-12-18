@@ -497,7 +497,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=5"></script>
+<script src="messages.js?v=6"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
 </head>
 <body>
@@ -622,7 +622,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
       <span class="look-status" id="lookStatus" role="status" aria-live="polite"></span>
       <div class="look-footer-actions"><button class="btn apply" id="lookApply">이게 바로 나야!</button></div>
     </footer>
-    <div id="lookNameParking" hidden><section class="look-section look-name-field" id="lookNameField"><h3>옷에 적을 이름</h3><input id="lookName" type="text" maxlength="12" placeholder="나 자신" aria-label="옷에 적을 이름" autocomplete="off"></section></div>
+    <div id="lookNameParking" hidden><section class="look-section look-name-field" id="lookNameField"><h3>옷에 적을 이름</h3><input id="lookName" type="text" maxlength="12" placeholder="나" aria-label="옷에 적을 이름" autocomplete="off"></section></div>
     <div id="lookSaveParking" hidden><section class="look-save-settings" id="lookSaveSettings"><h3>지금 외모 보관하기</h3><div class="look-name-row"><button class="look-mini" id="lookSavePreset">보관하기</button></div><p class="look-save-help">「옷·체형」 탭에 적은 이름으로 이 브라우저에 보관됩니다.</p></section></div>
   </section>
 </div>
@@ -746,7 +746,7 @@ body.look-editing #ngAvoidLabel,body.ng-intro #ngAvoidLabel{visibility:hidden}
       <button id="ngRestart" class="btn" type="button">새로 기르기</button>
     </div>
     <div id="ngReveal" hidden>
-      <p class="ng-kicker" id="ngIdentity" data-verbatim></p>
+      <p class="ng-kicker" id="ngIdentity"></p>
       <h1 id="ngGameTitle">나 기르기</h1>
       <p class="ng-sub">나를.</p>
       <button id="ngPlay" class="btn" type="button">기르기</button>
@@ -2380,7 +2380,7 @@ const dirN = (x, y, z) => V3(x, y, z).normalize();
 
 function shirtLetters(name) {
   // Only the default label follows the interface language. A chosen name is personal.
-  const letters=String(name || '').replace(/\s+/g,'') || GameLocale.translate('나 자신').replace(/\s+/g,'');
+  const letters=String(name || '').replace(/\s+/g,'') || GameLocale.translate('나');
   return Array.from(letters);
 }
 class Villain {
@@ -3658,6 +3658,7 @@ const bubble = $('#bubble');
 
 const BUB = {
   text: '',
+  reply: null,
   until: 0,
   kind: '',
   short: false,
@@ -3728,6 +3729,7 @@ function say(text, dur = 1.8, kind = '') {
 
   Object.assign(BUB, {
     text,
+    reply: null,
     kind,
     short,
     fresh: true,
@@ -3745,7 +3747,10 @@ function say(text, dur = 1.8, kind = '') {
     'bubble show' + (kind ? ' ' + kind : '');
 
   // 첫 위치를 잡기 전에 화면 좌상단에 잠깐 뜨는 현상 방지.
-  if (!visible) bubble.style.visibility = 'hidden';
+  if (!visible) {
+    bubble.style.visibility = 'hidden';
+    BPOS.ready = false;
+  }
 
   return true;
 }
@@ -3753,7 +3758,11 @@ function say(text, dur = 1.8, kind = '') {
 function updateBubble(v) {
   const now = performance.now();
 
+  // 표시 전에 모드나 동작이 바뀐 대꾸는 뒤늦게 재생하지 않는다.
+  if (BUB.reply && !BUB.shown && BUB.reply !== G.react) BUB.text = '';
   if (!BUB.text || now >= BUB.until) {
+    if (BUB.reply && !BUB.shown && BUB.reply === G.react) G.react = null;
+    BUB.reply = null;
     bubble.classList.remove('show');
 
     if (now >= BUB.until + 200) BUB.text = '';
@@ -4087,6 +4096,12 @@ function updateBubble(v) {
     if (!BUB.shown) {
       BUB.shown = true;
       BUB.until = now + BUB.readMs;
+      const r = BUB.reply;
+      if (r && r === G.react) {
+        r.fired = true;
+        r.delay = r.t;
+        voiceLine(v, BUB.text, BUB.kind, false, BUB.readMs / 1000);
+      }
     }
 
   } else {
@@ -4422,11 +4437,12 @@ function speak(line, kind = '', dur, force = false) {
   const text = String(chosen ?? '');
   if (!text.trim()) return;
 
- const seconds = bubbleSeconds(text, dur, kind);
+  const seconds = bubbleSeconds(text, dur, kind);
+  if (!say(text, seconds, kind)) return;
+  voiceLine(v, text, kind, ouch, seconds);
+}
 
-// 읽는 중인 문장이 있으면 새 대사는 표시·발화·기록하지 않는다.
-if (!say(text, seconds, kind)) return;
-
+function voiceLine(v, text, kind, ouch, seconds) {
   if(!ouch)rememberDialogue('character',text);
   v.mouth.talk = clamp(text.length * 0.07, 0.3, 2.2);
 
@@ -5725,7 +5741,16 @@ const CareVoice=(()=>{
 function careSay(group='comfort',force=false){
   if(G.mode!=='care'||G.editing||!G.v||!['stand','hug'].includes(G.v.state))return;
   if(!force && (G.time-(G.careLastVoice??-100)<3.4 || (G.react && (!G.react.fired || G.v.mouth.talk>0))))return;
-  const text=nextCareLine(group,force);if(!text)return;rememberDialogue('player',text);G.careLastVoice=G.time;G.lastCareLine={text,t:G.time};G.careCaptionUntil=G.time+Math.max(3.8,text.length*.16+1);
+  // 쓰다듬기·박수 등 자동으로 이어지는 말은 읽던 대꾸를 기다린다.
+  if(!force && BUB.text && performance.now()<BUB.until)return;
+  const text=nextCareLine(group,force);if(!text)return;
+  // 직접 새 말을 건넸을 때만 이전 대꾸를 거둔다. 일반 알림은 지우지 않는다.
+  if(force && (BUB.reply || BUB.text==='이제 마음이 다 풀렸니?')){
+    BUB.text='';BUB.until=0;BUB.reply=null;BPOS.ready=false;
+    bubble.style.visibility='hidden';
+    bubble.classList.remove('show');
+  }
+  rememberDialogue('player',text);G.careLastVoice=G.time;G.lastCareLine={text,t:G.time};G.careCaptionUntil=G.time+Math.max(3.8,text.length*.16+1);
   const box=$('#careCaption');box.hidden=false;GameLocale.text($('#careCaptionText'), text);window.__SC_ROOM_UI_V1?.hideHelp();
   CareVoice.say(text);G.lastAct=G.time;G.lastSay=G.time;
   // The character does not lip-sync the player's words; it answers afterwards in its own bubble.
@@ -8820,7 +8845,7 @@ const AppearanceEditor=(()=>{
   function savePreset(){
     if(APPEAR.presets.length>=12){status('보관함이 가득 찼어요. 카드의 ×로 자리를 비워 주세요.');selectTab('saved');return;}
     if(E.dirty){E.model.applyLook(E.draft);E.dirty=false;}
-    const name=E.draft.name.trim()||'외모 '+(APPEAR.presets.length+1),look=clone({...E.draft,name});
+    const name=E.draft.name.trim()||GameLocale.translate('외모')+' '+(APPEAR.presets.length+1),look=clone(E.draft);
     const id='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);APPEAR.presets.push({id,name,look,thumb:thumbnail()});
     const ok=persistAppearance();selectTab('saved');status(ok?'보관했어요. 카드를 누르면 다시 불러옵니다.':'현재 보관함에 추가했어요. 브라우저가 영구 저장은 막고 있어요.');SFX.ding();
   }
@@ -10321,12 +10346,13 @@ if (G.tool==='brick') {
     if (!line) line = pickFrom(LINES) || '야.';
 
     // 긴 말은 읽을 시간을 더 주고, 글자를 조금 줄여 두 줄 안에 넣는다.
-    const ms = Math.min(4200, Math.max(SHOW_MS, 900 + line.length * 85));
+    const enLength = GameLocale.language === 'en' ? GameLocale.translate(line).length : 0;
+    const ms = Math.min(4200, Math.max(SHOW_MS, 900 + line.length * 85, 800 + enLength * 55));
     clearTimeout(timer);
     nextAt = now + ms + GAP_MS;
     lastLine = line;rememberDialogue('player',line);
     GameLocale.text(text, line);
-    el.classList.toggle('long', line.length > 16);
+    el.classList.toggle('long', line.length > 16 || enLength > 32);
     el.hidden = false;
     window.__SC_ROOM_UI_V1?.hideHelp();  // 같은 띠를 쓰는 안내문은 내 말이 뜨면 비킨다.
     timer = setTimeout(hide, ms);
@@ -10540,8 +10566,7 @@ if (G.tool==='brick') {
     // A local spoken player line finishes first; otherwise leave a short beat after the caption appears.
     if(!r.fired&&CareVoice.isSpeaking())r.delay=Math.max(r.delay,r.t+.18);
 
-    if (!r.fired && r.t >= r.delay) {
-      r.fired = true;
+    if (!r.fired && r.t >= r.delay && BUB.reply !== r) {
       const line = careReplyLine(r);
 
       // 짧은 대사는 2초, 긴 대사는 글자 수에 맞춰 더 오래 표시.
@@ -10551,9 +10576,8 @@ if (G.tool==='brick') {
         4.2
       );
 
-      speak(line, '', duration, true);
-
-      // 민망한 홍조·자동 맞박수는 넣지 않는다.
+      // 거절되면 같은 대꾸만 기다린다. 실제 배치 후에 발화·몸짓·기록을 시작한다.
+      if (say(line, duration)) BUB.reply = r;
     }
 
     if (
@@ -12309,7 +12333,7 @@ function ngPoseHug(v,dt){
   }
   nameForm.addEventListener('submit',e=>{
     e.preventDefault();if(!ready||introStage!=='name'||!G.v)return;
-    const name=normName(nameInput.value)||'나';
+    const name=normName(nameInput.value);
     G.v.applyLook({...G.v.look,name});APPEAR.look={...G.v.look};
     const saved=saveName(name)&&persistAppearance();
     GameLocale.text($('#ngStorageInfo'), saved
@@ -12320,9 +12344,9 @@ function ngPoseHug(v,dt){
   });
   function afterAppearance(){
     if(introStage!=='appearance'||!G.ngIntro)return;
-    const name=normName(G.v?.look.name)||'나';saveName(name);
+    const name=normName(G.v?.look.name);saveName(name);
     introStage='reveal';intro.hidden=false;nameForm.hidden=true;$('#ngReveal').hidden=false;
-    intro.setAttribute('aria-labelledby','ngGameTitle');$('#ngIdentity').textContent=name;
+    intro.setAttribute('aria-labelledby','ngGameTitle');GameLocale.text($('#ngIdentity'),name||'나',!!name);
     clearDialogue();$('#ngPlay').focus({preventScroll:true});
   }
   function startPlaying(){
@@ -13479,8 +13503,8 @@ function ngPoseHug(v,dt){
     // 이름표
     let top = py + phh + 30;
     const rowsEnd = H - 60;
-    const name = String((G.v && G.v.look && G.v.look.name) || '').trim();
-    if (showName && name) {
+    const name = String(G.v?.look.name || '').trim() || GameLocale.translate('나');
+    if (showName) {
       g.font = '800 42px ' + BODY;
       const tw = Math.min(W - 260, g.measureText(name).width + 76);
       const tx = (W - tw) / 2, th = 74;
