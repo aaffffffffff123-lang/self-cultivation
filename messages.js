@@ -1,13 +1,14 @@
 // Columns: English, Japanese, Simplified and Traditional Chinese. Korean source strings are also used in saved games.
 const gameMessages = {
+  "꼬옥…": ["Squeeeze…","ぎゅーっ…","抱紧紧……","抱緊緊……"],
+  "화면을 누르는 동안 안아 줘요": ["Touch and hold the screen to hug","画面を押している間、ぎゅっと抱きしめます","按住屏幕不放就能一直抱着","按住螢幕不放就能一直抱著"],
+"화면을 꾹 누르기": ["Hold the screen", "画面を長押し", "长按屏幕", "長按螢幕"], "깨우기": ["Wake up", "起こす", "叫醒", "叫醒"],
+"재우기": ["Tuck in", "寝かせる", "哄睡", "哄睡"], "푹 쉬게 해 주세요": ["Let me get some rest", "ゆっくり休ませてね", "让我好好休息一下吧", "讓我好好休息一下吧"], "이불 덮어 주기": ["Tuck me in", "布団をかける", "盖上被子", "蓋上被子"], "다시 재우기": ["Tuck me back in", "もう一度寝かせる", "再哄一次", "再哄一次"],
   "곰인형 흰자 보이기": ["Show Teddy’s eye whites","クマさんの白目を表示","显示小熊的眼白","顯示小熊的眼白"],
   "곰인형": ["Teddy","クマさん","小熊","小熊"],
   "날 좀 놔줘…": ["Just let go…","もう離してよ…","放开我吧……","放開我啦……"],
   "이런 걸로\n위안을 받다니\n한심…": ["This makes you\nfeel better?\nPathetic…","こんなんで\n癒やされるとか\n情けな…","这就被治愈了？\n真没出息……","這樣就被療癒了？\n真沒出息……"],
   "혼자서 할 줄\n아는 게 없나?": ["Can’t you do\nanything\non your own?","一人じゃ何も\nできないわけ？","一个人就\n什么都不会了？","一個人就\n什麼都不會喔？"],
-  "같이 안기": ["Hug both","一緒にハグ","一起抱","一起抱"],
-  "곰인형 다시 톡": ["Tap Teddy again","クマさんをもう一度タップ","再点小熊","再點小熊"],
-  "돌려받기": ["Take back","受け取る","拿回来","拿回來"],
   "가운데 가르마 단발": ["Center-parted bobs","センター分けのボブ","中分短发","中分短髮"],
   "둥근 단발": ["Rounded bob","丸みボブ","内扣短发","內彎短髮"],
   "뻗침 단발": ["Flipped bob","外ハネボブ","外翘短发","外翹短髮"],
