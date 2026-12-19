@@ -28,7 +28,7 @@ if (!window.CSS || !CSS.supports || !CSS.supports('touch-action', 'pan-x pan-y')
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="나 기르기">
 <meta name="twitter:image" content="https://aaffffffffff123-lang.github.io/self-cultivation/preview.png?v=1">
-<meta name="game-build" content="nagireugi-care-input-20261220">
+<meta name="game-build" content="nagireugi-rest-20261220">
 <meta name="game-fix" content="NG3_20260919">
 <meta name="referrer" content="no-referrer">
 <!-- Based on eed8691 / blob 2a5cfb8; existing gameplay patches retained. -->
@@ -83,9 +83,8 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--care);outlin
 button[data-scene-lock]:disabled{opacity:.39;cursor:default}
 button[data-scene-lock].on:disabled{opacity:1}
 body:not(.tools-grid) #careTools .care-strip.nap-active>[data-care=nap]{
-  position:sticky;left:0;z-index:2;background:#fff4c0;box-shadow:3px 0 0 #fffdf4;
+  position:sticky;left:26px;right:34px;z-index:2;background:#fff4c0;box-shadow:3px 0 0 #fffdf4;
 }
-body:not(.tools-grid) #careTools .care-strip.nap-active~.ng-scroll-arrow[data-dir="-1"]{left:66px}
 #careTools .care-strip.nap-active>[data-care=nap]:not(:disabled){background:#ffd34d;box-shadow:0 2px 0 var(--ink)}
 .tool .badge{position:absolute;top:1px;right:calc(50% - 25px);min-width:18px;height:18px;border-radius:9px;background:var(--hit);color:#fff;font-size:11px;line-height:18px;padding:0 4px;border:1.5px solid var(--ink)}
 .tool.hold.on{background:#ffd6e3}
@@ -561,7 +560,6 @@ html:lang(en) .look-tab span{max-width:100%;word-break:normal}
 }
 
 #lookControls[data-tab="hair"] .look-choice span {max-width:100%;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
-#lookControls[data-tab="hair"] .look-section:first-child .look-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 <style>
 #bearThought {
@@ -2603,7 +2601,7 @@ const LOOKS = {
 /* 외모 데이터는 게임 상태와 분리한다. 구버전 무작위 외모도 그대로 받아들인다. */
 const LOOK_OPTIONS = {
   faceShape:[['oval','달걀형'],['round','둥근형'],['square','각진형'],['long','긴 얼굴'],['heart','역삼각형'],['pear','넓은 턱']],
-  style:[['bobRound','둥근 단발'],['bobFlip','뻗침 단발'],['bobLayers','레이어드 단발'],['part','가르마'],['bowl','바가지'],['slick','올백'],['spiky','삐죽머리'],['buzz','짧은 머리'],['curly','곱슬머리'],['bob','단발'],['long','긴 머리'],['pony','묶은 머리'],['mohawk','모히칸'],['bald','벗겨진 머리'],['shaved','민머리']],
+  style:[['part','가르마'],['bowl','바가지'],['slick','올백'],['spiky','삐죽머리'],['buzz','짧은 머리'],['curly','곱슬머리'],['bob','단발'],['bobRound','둥근 단발'],['bobFlip','뻗침 단발'],['bobLayers','레이어드 단발'],['long','긴 머리'],['pony','묶은 머리'],['mohawk','모히칸'],['bald','벗겨진 머리'],['shaved','민머리']],
   eyeStyle:[['round','동그란 눈'],['oval','세로 눈'],['narrow','가는 눈'],['sleepy','처진 눈'],['sharp','올라간 눈'],['dot','점눈']],
   browStyle:[['straight','일자'],['arch','아치'],['angle','꺾인 눈썹'],['soft','처진 눈썹'],['short','짧은 눈썹'],['none','없음']],
   noseStyle:[['button','동그란 코'],['small','작은 코'],['wide','넓은 코'],['long','긴 코'],['point','뾰족한 코'],['flat','납작한 코']],
@@ -4043,6 +4041,9 @@ function updateParticles(dt, game) {
       p.obj.position.addScaledVector(p.vel, dt);
       p.obj.rotation.x += p.spin.x * dt; p.obj.rotation.y += p.spin.y * dt; p.obj.rotation.z += p.spin.z * dt;
       if (p.obj.position.z < -1.62 && p.vel.z < 0) { p.vel.z *= -0.4; p.obj.position.z = -1.62; if (p.kind === 'blood') { removeParticle(i); continue; } }
+      if ((p.kind==='tear'||p.kind==='blood'||p.kind==='sweat') && Nap.absorbs(p.obj.position,p.r)) {
+        removeParticle(i); continue;
+      }
       if (p.obj.position.y < p.r) {
         if(p.groundVanish){if(p.sound)p.sound(Math.abs(p.vel.y));removeParticle(i);continue;}
         if (p.kind === 'blood' || p.kind === 'tear' || p.kind === 'sweat') {
@@ -5376,10 +5377,16 @@ const HEAVY_WET = (() => {
     p.size = size;
     p.stretch = stretch;
     p.life = 2;
+    return p;
   }
 
   function mouth(v) {
     return v.mouthWorld().add(V3(0, -0.015, 0.025));
+  }
+
+  function lip(v) {
+    const d = v.mouthDir || dirN(0, v.look.mouthY, .9);
+    return v.headWorld(V3(d.x + .13 * v.look.mouthWidth, d.y - .04, d.z).normalize(), .016);
   }
 
   function nose(v) {
@@ -5473,13 +5480,31 @@ const HEAVY_WET = (() => {
     }
   }
 
+  function drawDrop(p, n) {
+    dummy.position.copy(p.p);
+    direction.copy(p.v).normalize();
+
+    if (direction.lengthSq() > 0) {
+      dummy.quaternion.setFromUnitVectors(up, direction);
+    } else {
+      dummy.quaternion.identity();
+    }
+
+    const size = p.size * Math.min(1, p.life / 0.15);
+    dummy.scale.set(size, size * p.stretch, size);
+    dummy.updateMatrix();
+
+    batch.setMatrixAt(n, dummy.matrix);
+    batch.setColorAt(n, colors[p.kind]);
+  }
+
   function drip(v, dt) {
     ensure(v);
     const level = heavyWoundLevel(v);
 
     for (const [key, amount, from] of [
       ['_heavyNoseAcc', v.noseBlood, nose],
-      ['_heavyLipAcc', v.lipBlood * 0.35, mouth]
+      ['_heavyLipAcc', v.lipBlood * 0.35, lip]
     ]) {
       if (amount <= 0.05) {
         v[key] = 0;
@@ -5500,7 +5525,15 @@ const HEAVY_WET = (() => {
           rnd(0.12, 0.3)
         );
         const dripSize = rnd(0.007, 0.012) * (1 + level * 0.6);
-        lateFX(v, from, pos => emit(pos, dripVel, 0, dripSize, 1.25));
+        lateFX(v, from, pos => {
+          const drop = emit(pos, Nap.dripVelocity(pos, dripVel), 0, dripSize, 1.25);
+          // The pool was integrated earlier this frame. Include the new origin
+          // now, before the head can move again (especially at low frame rates).
+          if (batch.count < MAX) {
+            drawDrop(drop, batch.count++);
+            batch.instanceMatrix.needsUpdate = batch.instanceColor.needsUpdate = true;
+          }
+        });
       }
     }
   }
@@ -5558,6 +5591,7 @@ const HEAVY_WET = (() => {
       p.v.y -= 9.8 * dt;
       p.p.addScaledVector(p.v, dt);
 
+      if (Nap.absorbs(p.p,p.size)) { p.life = 0; continue; }
       if (p.p.y <= p.size) {
         // 바닥 자국을 한 프레임에 너무 많이 그리지 않는다.
         if (splatBudget-- > 0) {
@@ -5588,22 +5622,7 @@ const HEAVY_WET = (() => {
         continue;
       }
 
-      dummy.position.copy(p.p);
-      direction.copy(p.v).normalize();
-
-      if (direction.lengthSq() > 0) {
-        dummy.quaternion.setFromUnitVectors(up, direction);
-      } else {
-        dummy.quaternion.identity();
-      }
-
-      const size = p.size * Math.min(1, p.life / 0.15);
-      dummy.scale.set(size, size * p.stretch, size);
-      dummy.updateMatrix();
-
-      batch.setMatrixAt(n, dummy.matrix);
-      batch.setColorAt(n, colors[p.kind]);
-      n++;
+      drawDrop(p, n++);
     }
 
     batch.count = n;
@@ -7540,7 +7559,7 @@ if (v._marshmallowChew > 0 && v.ouch <= 0) {
       lateFX(
         v,
         a => a.eyes[i].g.localToWorld(V3(0, -0.04, 0.045)),
-        pos => spawnDrop(pos, tearVel, 'tear', tearSize)
+        pos => spawnDrop(pos, Nap.dripVelocity(pos, tearVel), 'tear', tearSize)
       );
     }
   } else {
@@ -9300,9 +9319,8 @@ const AppearanceEditor=(()=>{
     const el=$('#lookControls'),scroll=el.scrollTop;const L=E.draft;let s='';
     const intro=(h,n)=>`<h3 class="look-section-label">${h}</h3><p class="look-section-note">${n}</p>`;
     if(E.tab==='face')s=intro('인상의 시작, 얼굴','모양을 고른 뒤 가로·세로 비율을 맞춰 보세요.')+choices('faceShape','얼굴형')+colours('skin','피부색')+sliders([['headW','얼굴 너비'],['headH','얼굴 길이'],['jawWidth','턱 너비'],['jawLength','턱 길이'],['cheekFat','볼살'],['cheekBone','광대'],['templeHollow','관자놀이']]);
-    if(E.tab==='hair')s=choices('style','가운데 가르마 단발',LOOK_OPTIONS.style.slice(0,3))
-      +colours('hair','머리색')+check('hairFlip','가르마·머리 방향 뒤집기')
-      +choices('style','다른 머리 모양',LOOK_OPTIONS.style.slice(3));
+    if(E.tab==='hair')s=choices('style','머리 모양')
+      +colours('hair','머리색')+check('hairFlip','가르마·머리 방향 뒤집기');
     if(E.tab==='eyes')s=intro('눈빛까지 취향대로','눈과 눈썹을 같이 보면서 맞춰 보세요.')+choices('eyeStyle','눈 모양')+colours('eyeColor','눈동자 색')+sliders([['eyeSize','눈 크기'],['eyeGap','눈 간격'],['eyeY','눈 높이'],['eyeTilt','눈 기울기']],'눈 세부 조절')+choices('browStyle','눈썹 모양')+colours('browColor','눈썹 색','hair')+sliders([['brow','눈썹 두께'],['browWidth','눈썹 길이'],['browGap','눈썹 간격'],['browY','눈썹 높이'],['browTilt','눈썹 기울기']],'눈썹 세부 조절');
     if(E.tab==='nose')s=intro('코와 귀','살짝 돌려서 옆모습도 확인해 보세요.')+choices('noseStyle','코 모양')+sliders([['nose','코 크기'],['noseY','코 위치'],['nostrilWidth','콧볼 넓이'],['bridgeHeight','콧대 높이']],'코 세부 조절')+sliders([['earY','귀 높이'],['earSize','귀 크기'],['earPoint','귀 끝 모양'],['earLobe','귓볼 길이']],'귀 세부 조절');
     if(E.tab==='mouth')s=intro('말하지 않아도 보이는 성격','기본 인상은 고정하고, 말하기·울기 표정은 그대로 살아 있어요.')+choices('mouthStyle','기본 입 모양')+colours('lipColor','입술 색')+sliders([['mouthWidth','입 너비'],['mouthHeight','입 두께'],['mouthY','입 위치'],['mouthForward','돌출입']]);
@@ -9712,6 +9730,7 @@ window.__api=Object.assign(window.__api,{queueCareReply,flipHandTarget,startSoci
       if (p.age >= p.life) { p.on = false; p.mesh.visible = false; continue; }
       if (!p.ground) {
         p.vel.y -= 6.5 * dt; p.mesh.position.addScaledVector(p.vel, dt);
+        if (Nap.absorbs(p.mesh.position,p.radius)) { p.on = p.mesh.visible = false; continue; }
         if (p.mesh.position.y < .008) {
           p.ground = true; p.mesh.position.y = .008;
           p.mesh.rotation.set(0, 0, 0);
@@ -10034,10 +10053,10 @@ window.__api=Object.assign(window.__api,{queueCareReply,flipHandTarget,startSoci
     while (s.peeAcc >= 1) {
       s.peeAcc--;
       const i = Math.random() < .5 ? 0 : 1;
-      emit(v.legs[i].localToWorld(V3(i ? -.022 : .022, -.19 - .23 * s.wet, .085)), false);
+      lateFX(v, a => a.legs[i].localToWorld(V3(i ? -.022 : .022, -.19 - .23 * s.wet, .085)), p => emit(p, false));
     }
     while (s.soilAcc >= 1) {
-      s.soilAcc--; emit(v.body.localToWorld(V3(rnd(-.013, .013), .36, .055)), true);
+      s.soilAcc--; lateFX(v, a => a.body.localToWorld(V3(rnd(-.013, .013), .36, .055)), p => emit(p, true));
     }
     return out;
   };
@@ -13071,7 +13090,7 @@ function ngPoseHug(v,dt){
 
 
   const hitOrder=['hand','rope','brick','hammer','pan','bat','chair','tissue','toy'];
-  const careOrder=['nap','teddy','hug','hand','love','thumb','clap','five','bandage','comfort'];
+  const careOrder=['hand','hug','teddy','nap','bandage','love','thumb','clap','five','comfort'];
   for(const k of hitOrder){const b=$(`[data-tool="${k}"]`);if(b)$('#hitTools').append(b);}
   for(const k of careOrder){const b=$(`[data-care="${k}"]`);if(b)$('#careTools .care-strip').append(b);}
   const frames=[];
@@ -13513,17 +13532,20 @@ function ngPoseHug(v,dt){
     return moving;
   }
   // 팔 하나를 월드 좌표 목표로 뻗는다. 몸통 기준 2관절 IK, 모자라면 1.45배까지 늘어난다. back: 손등이 향할 월드 방향.
-  function mealArm(v,a,world,weight,back){
+  function mealArm(v,a,world,weight,back,elbowHint=null){
     if(weight<=.001)return;
     v.root.updateMatrixWorld(true);
     const origin=a.sh.position.clone(),delta=v.torso.worldToLocal(world.clone()).sub(origin);
     const distance=Math.min(delta.length(),(window.__teddy?.active(v)||window.__napActive?.(v))?.91:.575);if(distance<.001)return;
-    const axis=delta.normalize(),L=lerp(.2,Math.max(.2,(distance+.008)/2),weight),stretch=L/.2,rec=v._bodyCloth?.arms.find(r=>r.a===a);
+    const axis=delta.normalize();
+    const bend=elbowHint && v.torso.worldToLocal(elbowHint).sub(origin).projectOnPlane(axis);
+    const length=bend?Math.hypot(distance/2,Math.min(.42,bend.length())):0;
+    const L=lerp(.2,Math.max(.2,(distance+.008)/2,length),weight),stretch=L/.2,rec=v._bodyCloth?.arms.find(r=>r.a===a);
     a.el.position.y=a.hand.position.y=-L;
     if(rec?.upper){rec.upper.position.y=-.10*stretch;rec.upper.scale.y=stretch;}
     if(rec?.fore){rec.fore.position.y=-.085*stretch;rec.fore.scale.y=stretch;}
     if(rec?.cuff)rec.cuff.position.y=-.17*stretch;
-    const pole=V3(a.s*.9,.25,-.45).projectOnPlane(axis);if(pole.lengthSq()<1e-8)pole.set(a.s,0,0).projectOnPlane(axis);pole.normalize();   // 팔꿈치는 바깥·뒤로
+    const pole=bend||V3(a.s*.9,.25,-.45).projectOnPlane(axis);if(pole.lengthSq()<1e-8)pole.set(a.s,0,0).projectOnPlane(axis);pole.normalize();   // 팔꿈치는 바깥·뒤로
     const elbow=origin.clone().addScaledVector(axis,distance/2).addScaledVector(pole,Math.sqrt(Math.max(0,L*L-distance*distance/4)));
     const down=V3(0,-1,0),upper=new THREE.Quaternion().setFromUnitVectors(down,elbow.clone().sub(origin).normalize());
     const fore=origin.clone().addScaledVector(axis,distance).sub(elbow).normalize();
@@ -13718,7 +13740,9 @@ function ngPoseHug(v,dt){
     const v=G.v,center=v.headMesh.getWorldPosition(V3());sparkMat.opacity=Math.min(1,sparkTime*2);
     for(let i=0;i<CFG.sparkCount;i++){
       const a=i*2.399+(reducedMotion?0:G.time*.4),r=.35+(i%4)*.06;
-      dummy.position.set(center.x+Math.cos(a)*r,v.root.position.y+.35+(i/CFG.sparkCount)*1.35,center.z+.15+Math.sin(a)*.22);
+      dummy.position.set(Math.cos(a)*r,.35+(i/CFG.sparkCount)*1.35,.15+Math.sin(a)*.22);
+      if(window.__napActive?.(v))v.root.localToWorld(dummy.position);
+      else dummy.position.add(V3(center.x,v.root.position.y,center.z));
       const scale=(.013+.013*Math.abs(Math.sin(G.time*4+i)))*Math.min(1,sparkTime*3);
       dummy.scale.set(scale*.6,scale*1.4,scale*.6);dummy.rotation.set(0,a,Math.PI/4);dummy.updateMatrix();sparks.setMatrixAt(i,dummy.matrix);
     }
@@ -13811,7 +13835,9 @@ function ngPoseHug(v,dt){
         v.root.position.x+=dodge.side*.25*w;v.body.rotation.z-=dodge.side*.20*w;v.headPivot.rotation.z+=dodge.side*.10*w;
         if(dodge.t>=.36)dodge=null;}
     }
-    updateSparkles(dt);v.root.updateMatrixWorld(true);protectPlayerArms();return result;
+    if(sparkTime>0)lateFX(v, a=>a, ()=>updateSparkles(dt));
+    else sparks.count=0;
+    v.root.updateMatrixWorld(true);protectPlayerArms();return result;
   };
   renderMode();showItemHelp();
   window.__NG2={version:'NG4_20260919',config:CFG,beginIntro,beginTitle,clearDialogue,mealArm,afterAppearance,recover,dodgeChance,throwFood,cancelAux,
@@ -13961,7 +13987,6 @@ function ngPoseHug(v,dt){
   step=function(dt){
     const r=oldStep.apply(this,arguments);
     if(!G.hug||G.editing||G.mode!=='care')ngEndHugPose();
-    flushLateFX();
     return r;
   };
   // Keep test hooks local. No telemetry or names are sent anywhere.
@@ -14724,7 +14749,7 @@ paintSplat(p.x, clamp(p.z, -1.55, 1.55), .16, '#4e861b', .92);
     if (paused && s.phase !== 'idle') cancelSick(v, s);
     if (!paused) advance(v, s, dt);
     shapeBody(v, s, paused ? 0 : dt);
-    if (!paused && s.phase !== 'idle') { poseSick(v, s); flushLateFX(); }
+    if (!paused && s.phase !== 'idle') poseSick(v, s);
     pruneOwnedDrops();
     return out;
   };
@@ -18363,7 +18388,9 @@ const Nap=(()=>{
   const T=THREE,pi=Math.PI, S=(a,b,t)=>{const f=clamp((t-a)/(b-a),0,1);return f*f*(3-2*f)};
   const pulse=(a,b,c,d,t)=>S(a,b,t)*(1-S(c,d,t));
   const soft=(x,n)=>Math.sign(x)*Math.pow(Math.abs(x),n);
-  const top=.445, touch=2.84, ring=touch+.10, last=ring+1.08, outAt=5.60, end=6.45;
+  // Anchor the release and the exit to the bell so the pause only affects rest.
+  const top=.445, touch=2.84, sigh=touch-.04, ring=touch+1.15;
+  const last=ring+1.08, outAt=ring+2.66, end=ring+3.51;
   let owner=null,t=0,furniture=null,rig=[],elapsed=0,ringing=false,suspended=false;
   const clock=room.userData.clock.hh.parent,home=clock.position.clone(),baseQ=clock.quaternion.clone(),baseScale=clock.scale.clone();
   const napButton=$('[data-care=nap]'),strip=napButton.closest('.care-strip');
@@ -18492,7 +18519,29 @@ const Nap=(()=>{
       const geo=new T.ShapeGeometry(sh);mesh(geo,ink,mark,false).scale.set(1.27,1.45,1);
       mesh(geo,yellow,mark,false).position.z=.01;
     }
-    return {bed,pillow,drape,tears,tracks,alarm,hammer,sparks};
+    // Test in bed space. Each row of the quilt is ordered along x and
+    // each column along z, so contact needs only two short binary searches.
+    function absorbs(p,r){
+      const x=(p.x-bed.position.x)/bed.scale.x,z=p.z-bed.position.z,y=p.y-r;
+      if(Math.abs(x)>1.11||Math.abs(z)>.45)return false;
+      if(y<=top)return true;
+      const dx=x-pillow.position.x;
+      if(Math.abs(dx)<.38&&Math.abs(z)<.414){
+        const crown=Math.max(0,1-(dx/.375)**2-(z/.41)**2);
+        const h=pillow.position.y+.094*dx+pillow.scale.y*(.104+.018*crown);
+        if(y<=h)return true;
+      }
+      const a=geo.attributes.position,stride=nx+1;
+      if(x<a.getX(0)||x>a.getX(nx)+.04)return false;
+      let i=0,j=nz;
+      while(j-i>1){const k=(i+j)>>1;if(a.getZ(k*stride+nx/2)<z)i=k;else j=k;}
+      const row=(Math.abs(a.getZ(i*stride+nx/2)-z)<Math.abs(a.getZ(j*stride+nx/2)-z)?i:j)*stride;
+      if(x>a.getX(row+nx))return false;
+      i=row;j=row+nx;
+      while(j-i>1){const k=(i+j)>>1;if(a.getX(k)<x)i=k;else j=k;}
+      return y<=lerp(a.getY(i),a.getY(j),clamp((x-a.getX(i))/Math.max(.001,a.getX(j)-a.getX(i)),0,1));
+    }
+    return {bed,pillow,drape,tears,tracks,alarm,hammer,sparks,absorbs};
   }
   function waterworks(v,strength,sec){
     const m=furniture;
@@ -18534,7 +18583,14 @@ const Nap=(()=>{
       target.addScaledVector(V3(-s,0,0).applyQuaternion(hq),.054);
       // Curl the wrists over the ears. Fingers point toward the temples.
       target.z+=padded?.197:.168;
-      window.__NG2.mealArm(v,a,target,weight,out);
+      if(v.look.style==='bobLayers'||(v.look.style==='bobFlip'&&s<0)){
+        // The lower layers flare out beside the ear. The far wrist needs a
+        // little more clearance because the face is turned toward the camera.
+        target.addScaledVector(out,(v.look.style==='bobFlip'?.045:s<0?.068:.028)*v.look.headW);
+      }
+      const elbow=s<0&&padded
+        ?v.head.localToWorld(V3(-.50*v.look.headW,-.44*v.look.headH,.1)):null;
+      window.__NG2.mealArm(v,a,target,weight,out,elbow);
       const y=top.clone().negate(),z=out.clone().projectOnPlane(y).normalize(),x=y.clone().cross(z);
       const rot=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
       const local=a.el.getWorldQuaternion(new T.Quaternion()).invert().multiply(rot);
@@ -18588,9 +18644,9 @@ const Nap=(()=>{
     if(t>=end){stop();return}
     G.lastAct=G.lastSay=G.time;v.blink=2;
     const at=x=>old<x&&t>=x;
-    if(at(.73)||at(6.2))SFX.bed('bounce');
+    if(at(.73)||at(ring+3.26))SFX.bed('bounce');
     if(at(1.27)||at(2.11)||at(ring+.24))SFX.bed('linen');
-    if(at(2.21))SFX.bed('sigh');
+    if(at(sigh))SFX.bed('sigh');
     if(at(touch)){window.__SC_RECORD?.add('care');}
     if(at(ring)){
       elapsed=t-ring;t=ring;ringing=true;ActionGate.allow('nap',napButton);
@@ -18601,9 +18657,9 @@ const Nap=(()=>{
   }
   function expression(f){
     const d=t-ring,calm=S(.71,1.48,t)*(1-S(0,.055,d)),shock=pulse(0,.045,.6,1.01,d);
-    f.open=(1-S(2.46,touch-.01,t))*.94+S(0,.035,d)*(1-.48*S(.99,1.27,d)+.42*S(outAt,6.14,t));
+    f.open=(1-S(2.46,touch-.01,t))*.94+S(0,.035,d)*(1-.48*S(.99,1.27,d)+.42*S(outAt,ring+3.20,t));
     f.smile=1.32*calm-.9*shock-.46*S(.83,1.35,d);
-    f.relief=calm;f.mouth=.012+.1*pulse(2.06,2.23,2.32,2.59,t)+.96*shock;
+    f.relief=calm;f.mouth=.012+.105*pulse(sigh-.08,sigh+.09,sigh+.31,sigh+.61,t)+.96*shock;
     f.px=0;f.py=0;f.brow=.01;
     if(ringing){
       const u=elapsed,blink=S(.31,.63,u);
@@ -18617,21 +18673,22 @@ const Nap=(()=>{
     for(const a of rig){a.p.copy(a.o.position);a.q.copy(a.o.quaternion);a.s.copy(a.o.scale);a.saved=true;}
     const d=t-ring,m=furniture,bh=v.look.bodyH,bw=v.look.bodyW;
     const reduced=!PREF.shake||matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const slide=S(.02,.67,t)*(1-S(5.86,6.41,t)),on=S(.18,.78,t)*(1-S(5.75,6.24,t));
-    const phase=clamp((t-.16)/.6,0,1),off=clamp((t-5.69)/.53,0,1);
+    const slide=S(.02,.67,t)*(1-S(2.92,3.47,d)),on=S(.18,.78,t)*(1-S(2.81,3.30,d));
+    const phase=clamp((t-.16)/.6,0,1),off=clamp((d-2.75)/.53,0,1);
     const hop=Math.sin(pi*phase)*.58+Math.sin(pi*off)*.48;
     const cover=S(.22,.77,elapsed)*(1-S(.0,.195,d)),sob=S(.66,1.37,elapsed)*(1-S(.0,.19,d));
     const flinch=pulse(0,.064,.086,.284,elapsed)*(1-S(.0,.12,d)),strain=sob*(.5+.5*Math.sin(elapsed*5.8));
     const ringMix=S(0,.054,d)*(1-S(.27,.52,d)),startle=S(.025,.23,d),shock=pulse(0,.105,.55,1.28,d);
     const wobble=reduced?0:Math.sin(d*68)*ringMix+.33*Math.sin(elapsed*28)*strain;
-    const sit=pulse(.47,.85,5.65,6.21,t),sink=pulse(.7,.82,.83,1.1,t);
+    const sit=pulse(.47,.85,ring+2.71,ring+3.27,t),sink=pulse(.7,.82,.83,1.1,t);
     const recline=S(1.33,touch,t)*(1-startle);
     const tuck=S(1,2.62,t)*(1-S(.055,.39,d));
     const span=spanFor(v),headDist=.56*bh+v.headStandY();
     const hipY=top+.198*bw;
     const rest=Math.acos(clamp((top+.128+.33*v.look.headW-hipY)/headDist,.036,.47));
     const spring=d>.19?Math.sin((d-.19)*20)*Math.exp(-7*(d-.19)):0;
-    const lean=rest*recline-.063*flinch-.032*cover-.02*strain-.235*spring+.018*wobble-.095*sit*(1-recline)-.13*S(1.02,1.56,d)*on;
+    const settle=S(sigh,sigh+.58,t)*(1-S(0,.12,elapsed))*(1-S(0,.12,d));
+    const lean=rest*recline+.037*settle-.063*flinch-.032*cover-.02*strain-.235*spring+.018*wobble-.095*sit*(1-recline)-.13*S(1.02,1.56,d)*on;
     const yaw=on*(1.20+.235*recline-.27*shock-.44*S(.97,1.65,d));
     // Lift the hip and rotate around it, keeping the pillow under the head.
     const hx=on*(-.23-.35*(headDist-.92)),hy=lerp(.5*bh,hipY,on)+hop-.057*sink+.119*shock;
@@ -18639,7 +18696,7 @@ const Nap=(()=>{
     v.root.quaternion.setFromEuler(new T.Euler(0,-yaw,-lean,'ZXY'));
     v.body.rotation.set(0,0,0);v.body.position.set(0,0,0);
     v.torso.rotation.set(0,0,0);v.torso.position.y=.5;
-    v.torso.scale.y=1+.023*pulse(1.38,2.1,2.21,2.81,t);
+    v.torso.scale.y=1+.023*pulse(1.92,sigh-.1,sigh,sigh+.6,t);
     const turn=on*(.64+.15*cover+.044*strain+.52*recline+.08*shock+.11*S(1.18,1.58,d));
     const nod=on*(.10+.14*cover+.03*strain-.075*flinch-.105*recline-.31*shock+.15*S(1.01,1.54,d))+.049*wobble;
     v.headPivot.quaternion.setFromEuler(new T.Euler(nod,turn,.028*on-.05*shock,'YXZ'));
@@ -18650,7 +18707,7 @@ const Nap=(()=>{
       const kick=pulse(.04,.158,.236,.54,d);
       v.legs[i].rotation.set(-sit*(1.49-lean)-.2*hop-(.38+.105*side)*kick,sit*(yaw-pi/2),side*.02*on,'YXZ');
     }
-    const reach=pulse(.71,1.07,2.99,3.23,t),pull=S(1.13,2.55,t);
+    const reach=pulse(.71,1.07,ring+.05,ring+.29,t),pull=S(1.13,2.55,t);
     for(const a of v.armRig){
       const s=a.s,fling=shock*(1+.032*Math.sin(46*d+s));
       const front=s>0?1:0;
@@ -18667,10 +18724,10 @@ const Nap=(()=>{
       e.pupilG.scale.set(sz,sz,1);e.pupilG.position.set(.007*wide+.012*pulse(1.08,1.2,1.61,1.85,d),.005*wide,0);
     }
     m.bed.visible=true;m.bed.scale.x=span;m.bed.position.set(3.35*span*(1-slide),0,-1.1*(1-slide));
-    m.pillow.position.y=top+.089+.023*cover;m.pillow.scale.y=1-.26*recline+.17*cover+.18*spring;
+    m.pillow.position.y=top+.089+.023*cover;m.pillow.scale.y=1-.26*recline-.065*settle+.17*cover+.18*spring;
     m.pillow.position.x=clamp((.63+.55*(headDist-.9))/span,.52,.718);
-    const edge=lerp(-.69,hx+.035,S(.6,1.18,t))+.42*tuck-.125*cover-.088*shock-.45*S(outAt,5.97,t)-.27*pulse(.62,.98,1.65,2.57,t);
-    const grasp=pulse(.70,1.02,2.93,3.045,t)*(1-S(.22,.63,elapsed));
+    const edge=lerp(-.69,hx+.035,S(.6,1.18,t))+.42*tuck-.125*cover-.088*shock-.45*S(outAt,ring+3.03,t)-.27*pulse(.62,.98,1.65,2.57,t);
+    const grasp=pulse(.70,1.02,ring-.01,ring+.105,t)*(1-S(.22,.63,elapsed));
     if(grasp>0){
       v.root.updateMatrixWorld(true);
       for(const a of v.armRig){
@@ -18679,9 +18736,9 @@ const Nap=(()=>{
       }
     }
     shieldEars(v,cover);
-    m.drape(edge/span,.32*pulse(.035,.158,.26,.58,d)+.095*Math.sin(pi*pull),.126*shock+.026*strain+.024*Math.sin((t+elapsed)*4)*recline,bw,t+elapsed,.235*pulse(.032,.16,.31,.68,d));
+    m.drape(edge/span,.32*pulse(.035,.158,.26,.58,d)+.095*Math.sin(pi*pull),.126*shock+.026*strain+.034*pulse(2.16,sigh-.04,sigh,sigh+.59,t)+.024*Math.sin((d+elapsed)*4)*recline*S(0,.24,elapsed),bw,t+elapsed,.235*pulse(.032,.16,.31,.68,d));
     v.root.updateMatrixWorld(true);
-    const at=S(0,.62,t)*(1-S(5.75,6.41,t)),u=elapsed,live=ringing&&!suspended;
+    const at=S(0,.62,t)*(1-S(2.81,3.47,d)),u=elapsed,live=ringing&&!suspended;
     const power=live?(reduced?1:S(0,.04,u)):0,motion=reduced?0:power,jitter=Math.sin(u*60)*motion;
     clock.position.set(lerp(home.x,.78,at)+jitter*.035,lerp(home.y,2.055,at)+.024*Math.sin(u*83)*motion,home.z);
     clock.rotation.z=jitter*.145;
@@ -18693,7 +18750,7 @@ const Nap=(()=>{
   }
   function view(){
     const dt=t-ring;
-    const mix=S(0,.57,t)*(1-S(5.87,6.45,t));if(!mix)return;
+    const mix=S(0,.57,t)*(1-S(2.93,3.51,dt));if(!mix)return;
     const W=innerWidth,H=innerHeight,asp=camera.aspect,begin=$('#settingsBtn').getBoundingClientRect().bottom+10,
       margin=H-$('.dock').getBoundingClientRect().top+13,avail=Math.max(112,H-margin-begin);
     const narrow=asp<.95;
@@ -18715,6 +18772,9 @@ const Nap=(()=>{
     if(owner){restore();tick(dt);}
     const result=prevStep.apply(this,arguments);
     if(owner){if(active(G.v)&&owner.state==='stand')pose(owner);else stop();}
+    // Resolve body-attached effects once, in the same pose the camera will see.
+    // The soft-body mode runs its own frame and keeps its own flush.
+    flushLateFX();
     return result;
   };
   const prevCamera=updateCamera;
@@ -18727,7 +18787,17 @@ const Nap=(()=>{
   window.addEventListener('pagehide',stop);
   canvas.addEventListener('webglcontextlost',stop);
   window.__napActive=active;
-  return {active,start,stop,expression,get ringing(){return ringing},get rising(){return !!owner&&!ringing&&t>=ring}};
+  const absorbs=(p,r)=>!!owner&&furniture.bed.visible&&furniture.absorbs(p,r);
+  function dripVelocity(p,vel){
+    if(!owner||t<.67||t>ring+2.78)return vel;
+    // Gravity takes over at the cheek. Keep the small outward push but
+    // don't launch a bead past the pillow when the face turns forward.
+    const depth=p.z-furniture.bed.position.z;
+    const fall=Math.sqrt(2*Math.max(.03,p.y-top)/9.8);
+    vel.z=Math.min(vel.z,clamp((.39-depth)/fall,-.35,.10));
+    return vel;
+  }
+  return {active,start,stop,expression,absorbs,dripVelocity,get ringing(){return ringing},get rising(){return !!owner&&!ringing&&t>=ring}};
 })();
 
 function boot() {
