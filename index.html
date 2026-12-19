@@ -28,7 +28,7 @@ if (!window.CSS || !CSS.supports || !CSS.supports('touch-action', 'pan-x pan-y')
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="나 기르기">
 <meta name="twitter:image" content="https://aaffffffffff123-lang.github.io/self-cultivation/preview.png?v=1">
-<meta name="game-build" content="nagireugi-rest-teddy-20261220">
+<meta name="game-build" content="nagireugi-care-input-20261220">
 <meta name="game-fix" content="NG3_20260919">
 <meta name="referrer" content="no-referrer">
 <!-- Based on eed8691 / blob 2a5cfb8; existing gameplay patches retained. -->
@@ -79,9 +79,14 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--care);outlin
 .tool svg{width:40px;height:40px}
 .tool.on{background:#fff3c4;border-color:var(--ink)}
 .tool:disabled{opacity:.33;cursor:default}
-[data-teddy-lock], [data-teddy-lock] *{pointer-events:none!important}
-button[data-teddy-lock]:disabled{opacity:.39;cursor:default}
-button[data-teddy-lock].on:disabled{opacity:1}
+[data-scene-lock], [data-scene-lock] *{pointer-events:none!important}
+button[data-scene-lock]:disabled{opacity:.39;cursor:default}
+button[data-scene-lock].on:disabled{opacity:1}
+body:not(.tools-grid) #careTools .care-strip.nap-active>[data-care=nap]{
+  position:sticky;left:0;z-index:2;background:#fff4c0;box-shadow:3px 0 0 #fffdf4;
+}
+body:not(.tools-grid) #careTools .care-strip.nap-active~.ng-scroll-arrow[data-dir="-1"]{left:66px}
+#careTools .care-strip.nap-active>[data-care=nap]:not(:disabled){background:#ffd34d;box-shadow:0 2px 0 var(--ink)}
 .tool .badge{position:absolute;top:1px;right:calc(50% - 25px);min-width:18px;height:18px;border-radius:9px;background:var(--hit);color:#fff;font-size:11px;line-height:18px;padding:0 4px;border:1.5px solid var(--ink)}
 .tool.hold.on{background:#ffd6e3}
 .tool .tight{letter-spacing:-.9px;white-space:nowrap;font-size:.92em}
@@ -6284,7 +6289,78 @@ function hideSocialHands(){
   if(RIG.care)Object.values(RIG.care).forEach(h=>h.visible=false);
   for(const h of RIG.open)if(!G.hug&&!G.ptr?.rubbing&&!G.attacks.some(a=>a.rig===h))h.visible=false;
 }
+/* A scene that owns the pose also owns the action buttons. Keep scrolling,
+   sound and records available. Do not queue an action behind the scene. */
+const ActionGate=(()=>{
+  const actions='.mode,[data-care],[data-tool],#appearanceBtn,[data-wax],#mlDip';
+  const buttons='.dock button,#appearanceBtn,#settingsBtn,#recordBtn';
+  let owner=null,allowed=null,serial=0,press=null;
+  const managed=[];
+  function configure(next){
+    allowed=next;serial++;
+    for(const el of managed){
+      const blocked=el!==allowed;
+      el.disabled=blocked;
+      el.toggleAttribute('data-scene-lock',blocked);
+    }
+  }
+  function enter(name){
+    if(owner)return false;
+    owner=name;
+    for(const el of document.querySelectorAll(actions))if(!el.disabled)managed.push(el);
+    configure(null);
+    return true;
+  }
+  function allow(name,el){if(owner===name)configure(el);}
+  function leave(name){
+    if(owner!==name)return;
+    for(const el of managed){el.disabled=false;el.removeAttribute('data-scene-lock');}
+    managed.length=0;owner=allowed=null;serial++;
+  }
+  const locked=b=>!!owner&&b?.matches(actions)&&b!==allowed;
+  function reject(e){e.preventDefault();e.stopImmediatePropagation();}
+  // Pointer-down is not a click. Track distance even when the user returns
+  // to the same icon. Native scrolling, focus and keyboard activation survive.
+  window.addEventListener('pointerdown',e=>{
+    const b=e.target.closest?.(buttons);
+    if(e.isPrimary===false){if(press)press.invalid=true;if(b)reject(e);return;}
+    const strip=b?.closest('.care-strip,#hitTools');
+    press=b?{b,strip,offset:strip?.scrollLeft,x:e.clientX,y:e.clientY,id:e.pointerId,serial,invalid:locked(b)||b.disabled||e.button!==0}:null;
+    if(locked(b))reject(e);
+  },true);
+  function track(e){
+    const p=press;
+    if(!p||e.pointerId!==p.id)return;
+    if(e.type==='pointercancel'||Math.hypot(e.clientX-p.x,e.clientY-p.y)>10||
+      (p.strip&&Math.abs(p.offset-p.strip.scrollLeft)>2))p.invalid=true;
+  }
+  for(const ev of ['pointermove','pointerup','pointercancel'])window.addEventListener(ev,track,{capture:true,passive:true});
+  // A mobile browser can consume the first click after inertia. A verified
+  // release on the already-armed wake button is sufficient. Wake disables
+  // it synchronously, so a later compatibility click cannot act twice.
+  window.addEventListener('pointerup',e=>{
+    const p=press;
+    if(owner!=='nap'||!allowed||!p||p.id!==e.pointerId||p.b!==allowed||
+       p.invalid||p.serial!==serial||e.button!==0||!e.isPrimary)return;
+    if(allowed.contains(document.elementFromPoint(e.clientX,e.clientY))){
+      press=null;allowed.click();
+    }
+  },true);
+  window.addEventListener('blur',()=>{if(press)press.invalid=true;});
+  window.addEventListener('click',e=>{
+    const b=e.target.closest?.(buttons);
+    if(!b)return;
+    if(locked(b)){reject(e);return;}
+    if(e.detail===0)return; // keyboard, accessibility and programmatic activation
+    const p=press;press=null;
+    if(!p||p.b!==b||p.invalid||(b.matches(actions)&&p.serial!==serial)||
+      (p.strip&&Math.abs(p.offset-p.strip.scrollLeft)>2))reject(e);
+  },true);
+  return {enter,leave,allow,get current(){return owner;}};
+})();
+
 function stopSocial(){
+  ActionGate.leave('gesture');
   clearTimeout(G.carePatTimer);G.carePatTimer=0;
   G.social=null;G.react=null;G.careAnim=null;G.careCaptionUntil=0;CareVoice.stop();$('#careCaption').hidden=true;
   hideSocialHands();if(G.v)restoreCareActorHands(G.v);
@@ -6301,6 +6377,10 @@ function startSocial(kind){
   v.mouth.talk=0;v.careAge=0;v.blink=.65;
   if(!(v.ouch>0)){Object.assign(v.mouth,{open:.025,smile:0,smirk:0,wide:.72,shape:'flat'});v.paintMouth();}
   if(kind==='clap')G.social.phase='clapping';
+  else if(kind==='love'||kind==='thumb'||kind==='five'){
+    // Match the existing visible hand motion. Do not lock during dialogue.
+    G.social.releaseAt=kind==='five'?2.15:1.38;ActionGate.enter('gesture');
+  }
   careSay(kind,true);syncCareSelection();setHint();
 }
 function syncCareSelection(){
@@ -6325,6 +6405,7 @@ function updateSocial(dt){
   if(G.time>G.careCaptionUntil)$('#careCaption').hidden=true;
   if(G.hug){G.lastAct=G.time;G.lastSay=G.time;if(G.time-(G.careLastVoice??0)>6.5)careSay('hug');}
   const a=G.social;if(!a)return;a.t+=dt;G.lastAct=G.time;G.lastSay=G.time;
+  if(a.releaseAt&&a.t>=a.releaseAt){ActionGate.leave('gesture');a.releaseAt=0;}
   if(a.kind==='clap'){
     a.clapT+=dt;
     if(!a.clapContact&&a.clapT>=.15){a.clapT=.15;a.clapContact=true;a.lastBeat=a.t;a.echo=0;SFX.clap(.75);}
@@ -6571,7 +6652,24 @@ function comfort(amt,lineKey){
   if(lineKey&&['soft','pet'].includes(lineKey))careSay('hand');
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-let hugPointer=null;
+let hugPointer=null,careTap=null;
+function cancelCareTap(){careTap=null;}
+function trackCareTap(e){
+  if(careTap&&careTap.id===e.pointerId&&Math.hypot(e.clientX-careTap.x,e.clientY-careTap.y)>10)cancelCareTap();
+}
+window.addEventListener('pointerdown',cancelCareTap,true);
+window.addEventListener('pointermove',trackCareTap,{capture:true,passive:true});
+window.addEventListener('pointercancel',cancelCareTap,true);
+window.addEventListener('blur',cancelCareTap);
+window.addEventListener('pointerup',e=>{
+  trackCareTap(e);
+  const p=careTap;cancelCareTap();
+  if(!p||p.id!==e.pointerId||G.editing||G.mode!=='care'||p.kind!==G.care||
+    ActionGate.current||e.target!==canvas||document.elementFromPoint(e.clientX,e.clientY)!==canvas)return;
+  if(p.kind==='teddy'){Teddy.toggle();return;}
+  if(p.kind==='five'&&G.social?.kind==='five')requestHighFive(e);
+  else startSocial(p.kind);
+},true);
 function finishScreenHug(e){
   if(hugPointer===e.pointerId)endHug();
 }
@@ -6604,20 +6702,18 @@ function cancelPointer() {
 canvas.addEventListener('pointerdown', e => {
   if(G.editing)return;
   SFX.unlock();
-  if(G.mode==='care'&&G.care==='nap'){Nap.wake();return;}
+  if(G.mode==='care'&&(G.care==='nap'||ActionGate.current))return;
   if(G.mode==='care'&&G.care==='hug'){
     if(hugPointer!==null||G.hug||e.button!==0||!e.isPrimary)return;
     startHug();
     if(G.hug){hugPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);e.preventDefault();}
     return;
   }
-  if(G.mode==='care'&&G.care==='teddy'){
-    if(!Teddy.active(G.v)&&!G.hug)Teddy.toggle();
+  if(G.mode==='care'&&['teddy','love','thumb','five'].includes(G.care)){
+    if(e.button===0&&e.isPrimary&&!G.hug)careTap={id:e.pointerId,x:e.clientX,y:e.clientY,kind:G.care};
     return;
   }
-  if(G.mode==='care'&&['love','thumb','clap','five'].includes(G.care)){
-    if(G.care==='five'&&G.social?.kind==='five')requestHighFive(e);else startSocial(G.care);return;
-  }
+  if(G.mode==='care'&&G.care==='clap'){if(e.isPrimary&&e.button===0)startSocial('clap');return;}
   if (G.ptr || !G.v || !['stand','down'].includes(G.v.state)) return;
   canvas.setPointerCapture(e.pointerId);
   const v = G.v;
@@ -6753,7 +6849,7 @@ function pointerEnd(e) {
       }
     } else if (P.info) {
       if (G.care === 'hand') careAct('pat', P.info, e);
-      else if (G.care === 'bandage') careAct('bandage', P.info, e);
+      else if (G.care === 'bandage' && P.moved<=16 && Math.hypot(e.clientX-P.x0,e.clientY-P.y0)<=10) careAct('bandage', P.info, e);
     }
   }
   G.ptr = null;
@@ -11695,7 +11791,7 @@ if (G.tool==='brick') {
   function cancelTreatment() {
     if (!treatment) return;
 
-    treatment = null;
+    treatment = null;ActionGate.leave('medicine');
     cream.visible = false;
     RIG.open[1].visible = false;
     medicine.removeAttribute('aria-busy');
@@ -11810,6 +11906,7 @@ if (G.tool==='brick') {
     G.careAnim = null;
     SFX.rubStop();
 
+    if(!ActionGate.enter('medicine'))return;
     treatment = { v, info, t: 0, contact: false };
     medicine.setAttribute('aria-busy', 'true');
     G.lastAct = G.time;
@@ -13014,8 +13111,12 @@ function ngPoseHug(v,dt){
   function showItemHelp(){
     // 먹이기·씻기기는 명언 한 줄만 두고 설명란을 띄우지 않는다.
     itemHelp.hidden=auxMode();if(auxMode())return;
-    if(G.mode==='care'&&G.care==='nap'&&Nap.ringing){ngSetItemHelp(itemHelp,[['화면을 톡','깨우기']]);return;}
-    if(G.mode==='care'&&G.care==='nap'&&Nap.repeat){ngSetItemHelp(itemHelp,['다시 재우기']);return;}
+    if(G.mode==='care'&&G.care==='nap'){
+      if(Nap.ringing)ngSetItemHelp(itemHelp,[['버튼을 톡','깨우기']]);
+      else if(!Nap.active(G.v))ngSetItemHelp(itemHelp,[['버튼을 톡','다시 재우기']]);
+      else ngSetItemHelp(itemHelp,Nap.rising?['…']:help.care.nap);
+      return;
+    }
     if(G.mode==='care'&&G.care==='teddy'&&!G.hug&&!window.__teddy?.active(G.v)){ngSetItemHelp(itemHelp,[['화면을 톡','한 번 더']]);return;}
     if(window.__teddy?.running){ngSetItemHelp(itemHelp,['…']);return;}
     ngSetItemHelp(itemHelp,help[G.mode]?.[G.mode==='hit'?G.tool:(G.hug?'hug':G.care)]||['아이템을 선택해 주세요.'],arguments[0]===true);
@@ -14727,7 +14828,7 @@ paintSplat(p.x, clamp(p.z, -1.55, 1.55), .16, '#4e861b', .92);
   function start(mode) {
     const routine = routines.get(mode);
     const button = document.querySelector('.mode[data-mode="' + mode + '"]');
-    if (!routine || !button || button.disabled || window.__teddy?.active(G.v) || document.hidden || modalOpen()) return false;
+    if (!routine || !button || button.disabled || ActionGate.current || document.hidden || modalOpen()) return false;
     if (state.mode) stop('replace');
 
     if (G.mode !== mode) {
@@ -14741,7 +14842,6 @@ paintSplat(p.x, clamp(p.z, -1.55, 1.55), .16, '#4e861b', .92);
     stopSocial();
     clearAttacks();
 
-    if(G.care==='nap')Nap.stop();
     state.mode = mode;
     state.routine = routine;
     state.actor = G.v;
@@ -16954,6 +17054,7 @@ addEventListener('resize', () => { ML.fitKey = ''; });
 
 /* ===== 진행: 물리(잘게 쪼갠 걸음) ===== */
 function resetDynamics() {
+  ActionGate.leave('wax');
   Object.assign(ML, { holding: false, held: 0, sinceRelease: 99, pinch: 0, p: 0, pv: 0, target: 0, peak: 0, poke: 0, pokeV: 0, jelly: 0, jellyV: 0, wob: 0, wobV: 0,
     lift: 0, liftV: 0, landed: true, landFx: 0, pain: 0, fear: 0, tired: 0, flail: 0, spasm: 0, pant: 0, daze: 0, gut: 0, gutV: 0, gutOut: false, shake: 0, dip: -1, dipY: 0, stir: 0, stirIn: 2.2, maxT: 0, faint: 0 });
   ML.ptrs.clear(); ML.pull.set(0, 0, 0); ML.pullV.set(0, 0, 0); ML.pullWant.set(0, 0, 0); ML.dragW.set(0, 0, 0); ML.events.length = 0;
@@ -17029,6 +17130,7 @@ function simulate(dt) {
 }
 /* 왁스 입히기: 통이 발밑에서 올라오고, 통째로 잠겼다가 새 왁스를 뒤집어쓰고 올라온다. */
 function startDip() {
+  if(!ActionGate.enter('wax'))return;
   quiet();
   ML.dip = 0; ML.gPart = 'torso'; ML.gyWant = ML.gy = ML.dim.hip + .3; dipBtn.disabled = true;
   ML.eyes.forEach(e => { e.out = false; }); ML.gutOut = false; ML.fear = 1; SNOT.forEach(s => { s.out = false; });
@@ -17045,7 +17147,7 @@ function stepDip(dt) {
   if (before < .5 && d >= .5) auDip(true);
   if (before < 1.3 && d >= 1.3) { resetWax(ML.waxColor); ML.pain = 0; ML.pant = 0; ML.daze = 0; clearTint(); }
   if (before < 1.65 && d >= 1.65) auDip(false);
-  if (d >= 2.9) { ML.dip = -1; ML.dipY = 0; tub.visible = false; dipBtn.disabled = false; ML.fear = .6; }
+  if (d >= 2.9) { ML.dip = -1; ML.dipY = 0; tub.visible = false; dipBtn.disabled = false; ActionGate.leave('wax'); ML.fear = .6; }
 }
 
 /* ===== 진행: 한 프레임 ===== */
@@ -17975,20 +18077,6 @@ const Teddy=window.__teddy=(()=>{
   const SNAP=5.96, LAND=SNAP+.56, RUN=LAND+.46, floorZ=.55, landX=-.27;
   const launchPose=V3(), gripOffset=V3();
   let launched=false,runEdge=0,pace=0,stepCount=0,exitTime=Infinity,extraSpeed=0,extraDistance=0,extraSteps=0;
-  // Disable action buttons until the bear and the camera finish moving.
-  // Leave settings and records usable. Restore only controls disabled here.
-  const actionSelector='.mode,[data-care],[data-tool],#appearanceBtn';
-  const locked=[];
-  function lockActions(){
-    for(const button of document.querySelectorAll(actionSelector)){
-      if(button.disabled)continue;
-      locked.push(button);button.disabled=true;button.dataset.teddyLock='';
-    }
-  }
-  function unlockActions(){
-    for(const button of locked){delete button.dataset.teddyLock;button.disabled=false;}
-    locked.length=0;
-  }
   function clearRun(){
     launched=false;exitTime=Infinity;stepCount=extraSpeed=extraDistance=extraSteps=0;
     if(toy){
@@ -18126,7 +18214,7 @@ const Teddy=window.__teddy=(()=>{
   function stop(){
     if(!owner)return;
     const v=owner;owner=null;toy.base.visible=false;thought.hidden=true;thoughtLevel=0;
-    unlockActions();clearRun();resetArms(v);SFX.rubStop();SFX.bearQuiet();
+    ActionGate.leave('teddy');clearRun();resetArms(v);SFX.rubStop();SFX.bearQuiet();
     if(v===G.v){v.mouthDrawShape=null;v.blink=1.8;v._mutterLeft=5;}
     if(G.care==='teddy'){syncCareSelection();setHint();}
   }
@@ -18134,7 +18222,7 @@ const Teddy=window.__teddy=(()=>{
     const v=G.v;
     if(!v||G.mode!=='care'||G.editing||G.ngIntro||!['stand','hug'].includes(v.state))return;
     SFX.unlock();
-    if(owner)return;
+    if(owner||ActionGate.current)return;
     if(G.hug){endHug();ngEndHugPose();}
     cancelPointer();stopSocial();clearAttacks();window.__NG2.clearDialogue();
     if(!toy)toy=makeToy();setEyes(PREF.teddyWhites);clearRun();
@@ -18142,7 +18230,7 @@ const Teddy=window.__teddy=(()=>{
     age=hold=grip=tuck=relief=thoughtLevel=0;
     given=false;toy.base.visible=false;
     readyThought();
-    lockActions();syncCareSelection();setHint();
+    ActionGate.enter('teddy');syncCareSelection();setHint();
   }
   function tick(v,dt){
     if(!owner)return;
@@ -18265,12 +18353,6 @@ const Teddy=window.__teddy=(()=>{
     thought.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0) scale('+scale+')';
     thought.style.opacity=thoughtLevel;
   }
-  function blockAction(e){
-    if(!owner||!e.target.closest?.(actionSelector))return;
-    e.preventDefault();e.stopImmediatePropagation();
-  }
-  window.addEventListener('pointerdown',blockAction,true);
-  window.addEventListener('click',blockAction,true);
   canvas.addEventListener('webglcontextlost',stop);
   window.addEventListener('pagehide',stop);
   return {active,toggle,tick,pose,face,frameCamera,placeBubble,setEyes,get running(){return launched;},get pullingBack(){return !!owner&&age>5.32;},stop};
@@ -18284,12 +18366,12 @@ const Nap=(()=>{
   const top=.445, touch=2.84, ring=touch+.10, last=ring+1.08, outAt=5.60, end=6.45;
   let owner=null,t=0,furniture=null,rig=[],elapsed=0,ringing=false,suspended=false;
   const clock=room.userData.clock.hh.parent,home=clock.position.clone(),baseQ=clock.quaternion.clone(),baseScale=clock.scale.clone();
-  const napButton=$('[data-care=nap]');
+  const napButton=$('[data-care=nap]'),strip=napButton.closest('.care-strip');
   const label=wake=>GameLocale.text(napButton.lastChild,wake?'깨우기':'재우기');
   function wake(){
-    if(!owner){start();return;}
-    if(!ringing)return;
-    ringing=false;SFX.alarmStop();SFX.bed('rise');label(false);setHint();
+    if(!owner||!ringing)return;
+    ringing=false;ActionGate.allow('nap',null);
+    SFX.alarmStop();SFX.bed('rise');label(false);setHint();
   }
   const group=(p,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
   const basic=c=>new T.MeshBasicMaterial({color:col(c),side:T.DoubleSide});
@@ -18474,18 +18556,15 @@ const Nap=(()=>{
     furniture.bed.visible=furniture.tears.visible=furniture.alarm.visible=false;
     clock.position.copy(home);clock.quaternion.copy(baseQ);clock.scale.copy(baseScale);
     ringing=false;elapsed=0;label(false);SFX.bedSilence();v.careAge=0;
+    strip.classList.remove('nap-active');ActionGate.leave('nap');
     if(G.care==='nap'){syncCareSelection();setHint();}
   }
   function start(){
     const v=G.v;
     if(!v||G.mode!=='care'||G.editing||G.ngIntro||!['stand','hug'].includes(v.state)||v._impactV2||
       window.__SC_FATIGUE_V1?.active(v)||window.__SC_FULLNESS_V1?.busy(v))return;
-    if(owner){
-      if(ringing){wake();return;}
-      if(t>=last&&t<outAt){t=1.06;elapsed=0;SFX.bedSilence();setHint();}
-      return;
-    }
-    if(Teddy.active(v))return;
+    if(owner){wake();return;}
+    if(ActionGate.current)return;
     SFX.unlock();endHug();stopSocial();cancelPointer();clearAttacks();window.__NG2.clearDialogue();
     G.careAnim=null;clearTimeout(G.carePatTimer);G.carePatTimer=0;SFX.rubStop();
     RIG.open.forEach(h=>h.visible=false);
@@ -18494,6 +18573,7 @@ const Nap=(()=>{
       ...(v._bodyCloth?.arms||[]).flatMap(a=>[a.upper,a.fore,a.cuff]).filter(Boolean),
       ...v.eyes.flatMap(e=>[e.lidU,e.lidL,e.pupilG,e.brow.userData.inner])].map(o=>({o,p:V3(),q:new T.Quaternion(),s:V3(),saved:false}));
     t=elapsed=0;ringing=suspended=false;owner=v;v.blink=10;G.lastAct=G.lastSay=G.time;G.care='nap';v.careAge=0;
+    ActionGate.enter('nap');strip.classList.add('nap-active');
     syncCareSelection();setHint();SFX.bed('linen');
   }
   function tick(dt){
@@ -18513,7 +18593,7 @@ const Nap=(()=>{
     if(at(2.21))SFX.bed('sigh');
     if(at(touch)){window.__SC_RECORD?.add('care');}
     if(at(ring)){
-      elapsed=t-ring;t=ring;ringing=true;
+      elapsed=t-ring;t=ring;ringing=true;ActionGate.allow('nap',napButton);
       if(!suspended)SFX.alarmStart();label(true);setHint();vib([46,53,46,53,46]);
     }
     if(at(last)){SFX.bedSilence();setHint();}
@@ -18640,12 +18720,6 @@ const Nap=(()=>{
   const prevCamera=updateCamera;
   updateCamera=function(dt){prevCamera.apply(this,arguments);if(active(G.v))view();};
   if(window.__api)window.__api.step=step;
-  function interrupt(e){
-    if(!owner)return;
-    const el=e.target.closest?.('.mode,[data-tool],[data-care],#settingsBtn,#recordBtn,#appearanceBtn');
-    if(el&&el.dataset.care!=='nap')stop();
-  }
-  document.addEventListener('pointerdown',interrupt,true);document.addEventListener('click',interrupt,true);
   function hush(){suspended=true;SFX.alarmStop();}
   function resume(){suspended=false;if(owner&&ringing&&!document.hidden)SFX.alarmStart();}
   document.addEventListener('visibilitychange',()=>document.hidden?hush():resume());
@@ -18653,7 +18727,7 @@ const Nap=(()=>{
   window.addEventListener('pagehide',stop);
   canvas.addEventListener('webglcontextlost',stop);
   window.__napActive=active;
-  return {active,start,wake,stop,expression,get ringing(){return ringing},get repeat(){return owner&&t>=last&&t<outAt}};
+  return {active,start,stop,expression,get ringing(){return ringing},get rising(){return !!owner&&!ringing&&t>=ring}};
 })();
 
 function boot() {
