@@ -28,7 +28,7 @@ if (!window.CSS || !CSS.supports || !CSS.supports('touch-action', 'pan-x pan-y')
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="나 기르기">
 <meta name="twitter:image" content="https://aaffffffffff123-lang.github.io/self-cultivation/preview.png?v=1">
-<meta name="game-build" content="nagireugi-malangi-hold-20261116">
+<meta name="game-build" content="nagireugi-bobs-teddy-20261220">
 <meta name="game-fix" content="NG3_20260919">
 <meta name="referrer" content="no-referrer">
 <!-- Based on eed8691 / blob 2a5cfb8; existing gameplay patches retained. -->
@@ -515,9 +515,88 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=6"></script>
+<script src="messages.js?v=7"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
-</head>
+<style>
+/* Allow translated labels to fit the existing controls on narrow screens. */
+html:lang(zh) .look-tab span,html:lang(ja) .look-tab span{word-break:normal;max-width:100%;line-height:1.14;text-wrap:balance}
+html:lang(en) .look-rail-right .look-mini{width:68px;white-space:normal;font-size:11px;line-height:1.1}
+html:lang(en) .look-expression{right:80px}
+html:lang(en) #lookExpressions button{line-height:1.12;font-size:10px;overflow-wrap:anywhere}
+html:lang(en) .look-tabs{grid-template-columns:repeat(8,minmax(62px,1fr));overflow-x:auto;touch-action:pan-x}
+html:lang(en) .look-tab{touch-action:pan-x;line-height:1.1;font-size:10px}
+html:lang(en) .look-tab span{max-width:100%;word-break:normal}
+@media(max-width:480px){
+  #lookModal .look-title h2{white-space:normal;text-wrap:balance;line-height:1.15}
+  html:not(:lang(ko)) #lookModal .look-title h2{font-size:clamp(15px,4.5vw,20px)}
+  html:not(:lang(ko)) #lookModal .look-title>svg{display:none}
+  html:not(:lang(ko)) #lookModal #lookRandom .look-random-label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  html:not(:lang(ko)) #lookModal #lookRandom{width:44px;padding:0}
+  html:lang(en) .look-rail-right .look-mini{font-size:10.5px;width:62px}
+  html:lang(en) .look-rail-right{right:5px}
+  html:lang(en) .look-tab{height:56px}
+  html:lang(en) .look-expression{right:69px;left:52px;flex-wrap:wrap}
+  html:lang(en) #lookExpressions button{flex:1 1 30%}
+}
+@media(max-height:626px) and (orientation:portrait){
+  .look-rail{gap:3px}
+  .look-rail .look-mini{height:39px;min-height:39px}
+}
+@media(max-width:600px) and (orientation:portrait){
+  html:lang(en) .look-tabs{
+    grid-template-columns:.79fr .77fr 1fr .94fr .94fr 1.22fr 1.13fr 1.4fr;
+    padding-inline:4px;gap:1px
+  }
+  html:lang(en) .look-tab{height:58px;font-size:clamp(9px,2.6vw,10.5px);padding:1px 0}
+  html:lang(en) .look-tab svg{height:19px}
+  html:lang(en) .look-tab span{text-wrap:balance}
+}
+
+#lookControls[data-tab="hair"] .look-choice span {max-width:100%;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+#lookControls[data-tab="hair"] .look-section:first-child .look-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+</style>
+<style>
+#bearThought {
+  position:fixed; top:0; left:0; pointer-events:none; z-index:4;
+  background:#fffef5; color:var(--ink,#1f2a5c); white-space:nowrap;
+  font:inherit; font-weight:800; font-size:clamp(14px,4.2vmin,20px);
+  border:2px solid var(--ink,#1f2a5c); border-radius:55% 47% 50% 45% / 50% 49% 56% 52%;
+  padding:.76em 1em; box-shadow:0 2px 0 #1f2a5c;
+  will-change:transform,opacity; transform-origin:0 0;
+  width:max-content; text-align:center; line-height:1.24;
+}
+#bearThought span { display:block; white-space:pre; }
+#bearThought.long {
+  border-radius:39% 42% 40% 38% / 44% 40% 43% 39%;
+  padding:.84em .97em;
+}
+html:lang(en) #bearThought.long {
+  font-size:clamp(13px,3.8vmin,19px); padding:.86em 1.05em;
+}
+html:lang(zh) #bearThought.long {
+  padding:.85em .81em; letter-spacing:-.024em;
+}
+#bearThought i {position:absolute; border-radius:50%; background:#fffef5; border:2px solid var(--ink,#1f2a5c); box-shadow:0 1px 0 #1f2a5c}
+#bearThought i:first-of-type{width:14px;height:12px;left:calc(100% + 4px);top:55%}
+#bearThought i:last-of-type{width:8px;height:8px;left:calc(100% + 21px);top:67%}
+html:lang(en) #bearThought:not(.long){font-size:clamp(13px,3.8vmin,19px);padding:.76em 1em}
+@media(max-width:420px){
+  #bearThought i:first-of-type{width:11px;height:10px;left:calc(100% + 2px)}
+  #bearThought i:last-of-type{width:7px;height:7px;left:calc(100% + 15px)}
+}
+body.tools-grid #careTools .care-strip>.tool{white-space:normal;line-height:1.05;text-wrap:balance;overflow-wrap:anywhere}
+@media(max-width:420px){
+ html:lang(en) body.tools-grid #careTools .care-strip>.tool,
+ html:lang(ja) body.tools-grid #careTools .care-strip>.tool{font-size:10px!important}
+}
+body:has(#careTools:not([hidden])) #ngItemHelp .ng-help-note:only-child::before{display:none}
+html:lang(en) body #careTools .care-strip>.tool,
+html:lang(ja) body #careTools .care-strip>.tool{white-space:normal!important;line-height:1.03;overflow-wrap:anywhere;text-wrap:balance}
+html:lang(en) body #careTools .care-strip>.tool span{max-width:100%;white-space:normal}
+html:lang(en) body #careTools .care-strip>.tool[data-care=bandage]{font-size:10px!important}
+html:lang(ja) body #careTools .care-strip>.tool.hold{font-size:10px!important;white-space:nowrap!important}
+
+</style></head>
 <body>
 <canvas id="world" aria-label="캐릭터가 서 있는 화면. 누르거나 쓸어서 때리고, 달래기 모드에서는 쓰다듬습니다."></canvas>
 <div id="fxLayer"></div>
@@ -561,6 +640,14 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 <div class="care-strip">
 <button class="tool on" data-care="hand" aria-pressed="true"><svg viewBox="0 0 48 48"><use href="#i-palm"/></svg>쓰다듬기</button>
 <button class="tool hold" data-care="hug"><svg viewBox="0 0 48 48"><use href="#i-hug"/></svg>꾹 안기</button>
+<button class="tool" data-care="teddy" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1f2a5c" stroke-linejoin="round" stroke-width="2.3">
+<g fill="#db9055"><circle cx="10" cy="12" r="8"/><circle cx="38" cy="12" r="8"/></g>
+<g fill="#ffd4ac" stroke="none"><circle cx="10" cy="12" r="4.8"/><circle cx="38" cy="12" r="4.8"/></g>
+<path fill="#df9963" d="M5 26C5 15 12 8 24 8s19 7 19 18c0 10-9 15-19 15S5 36 5 26Z"/>
+<g stroke="none"><ellipse cx="24" cy="30" rx="10" ry="7" fill="#ffe7bf"/><g fill="#202749"><circle cx="15" cy="22" r="2.7"/><circle cx="33" cy="22" r="2.7"/><ellipse cx="24" cy="28" rx="4" ry="2.7"/></g></g>
+<path fill="none" d="M24 29v4m-4 .5 4-1 4 1" stroke-linecap="round" stroke-width="1.6"/>
+<path fill="#f36158" stroke-width="2" d="M24 41 16 38Q13 38 15 46L24 43 33 46Q35 38 32 38Z"/>
+</svg>곰인형</button>
 <button class="tool" data-care="bandage" aria-label="약 바르기" title="선택한 뒤 캐릭터를 눌러 약 바르기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m12 11 11-7 17 25-11 7z" fill="#fffdf4" stroke="#1f2a5c" stroke-width="2.5"/><path d="m29 36 4 6 6-4-4-6M12 11l-3-4 11-7 3 4" fill="#8fdcc9" stroke="#1f2a5c" stroke-width="2.5"/><path d="m21 15 7 10m-9-2 11-7" stroke="#2f9b79" stroke-width="4"/><path d="M7 34q-8 10 0 10t0-10" fill="#c8f0dc" stroke="#1f2a5c" stroke-width="2"/></svg><span>약 바르기</span><span id="medicineProgress" class="badge" hidden></span></button>
 <button class="tool" id="careTalk" data-care="comfort" aria-label="위로 한마디" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 7h38v26H20L8 43V33H5z" fill="#fffdf4" stroke="#1f2a5c" stroke-width="3"/><path d="M13 16h22M13 24h15" stroke="#2f9b79" stroke-width="3" stroke-linecap="round"/></svg><span>위로한마디</span></button>
 <button class="tool" data-care="love" aria-pressed="false"><svg viewBox="0 0 48 48"><use href="#i-love"/></svg>사랑해</button>
@@ -578,6 +665,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
     <button class="pill close" data-close aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 id="setTitle">설정</h2>
     <label class="game-language"><span>언어</span><select data-game-language aria-label="언어"><option value="auto">자동 선택</option><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option><option value="zh-Hans">简体中文</option><option value="zh-Hant">繁體中文</option></select></label>
+    <div class="row">곰인형 흰자 보이기<button class="switch" id="swTeddyWhites" role="switch" aria-checked="false" aria-label="곰인형 흰자 보이기"></button></div>
     <div class="row">소리<button class="switch" id="swSound" role="switch" aria-checked="true" aria-label="소리"></button></div>
     <div class="row">진동<button class="switch" id="swVibe" role="switch" aria-checked="true" aria-label="진동"></button></div>
     <div class="row">화면 흔들림<button class="switch" id="swShake" role="switch" aria-checked="true" aria-label="화면 흔들림"></button></div>
@@ -1175,6 +1263,20 @@ const SFX = (() => {
     tone(o, t, { type: 'triangle', f0: R(900, 1250), f1: R(420, 560), dur: 0.045, peak: 0.20, a: 0.001 });
     burst(o, t, { dur: 0.030, peak: 0.16, type: 'bandpass', f: R(2600, 3400), q: 1.3 });
     clicks(o, t + 0.004, 4, 0.035, 3000, 0.10);
+  };
+  S.plush = (kind,pan,odd=0)=>{
+    if(!ctx||!on||ctx.state!=='running')return;
+    const t=ctx.currentTime,o=out(pan,.07);
+    if(kind==='flick'){
+      burst(o,t,{dur:.18,peak:.20,a:.031,f:840,f1:3400,q:.62});
+      tone(o,t+.016,{f0:182,f1:468,dur:.1,peak:.078});
+    }else if(kind==='land'){
+      tone(o,t,{f0:158,f1:72,dur:.17,peak:.19});
+      burst(o,t,{dur:.15,a:.009,peak:.26,type:'lowpass',f:1100,q:.65});
+    }else{
+      tone(o,t,{f0:odd?255:223,f1:odd?149:131,dur:.069,peak:.091});
+      burst(o,t,{dur:.073,a:.006,peak:.112,f:odd?900:700,q:.77});
+    }
   };
   S.pat = (pan = 0) => {
     if (!ctx) return;
@@ -2284,7 +2386,7 @@ const LOOKS = {
 /* 외모 데이터는 게임 상태와 분리한다. 구버전 무작위 외모도 그대로 받아들인다. */
 const LOOK_OPTIONS = {
   faceShape:[['oval','달걀형'],['round','둥근형'],['square','각진형'],['long','긴 얼굴'],['heart','역삼각형'],['pear','넓은 턱']],
-  style:[['part','가르마'],['bowl','바가지'],['slick','올백'],['spiky','삐죽머리'],['buzz','짧은 머리'],['curly','곱슬머리'],['bob','단발'],['long','긴 머리'],['pony','묶은 머리'],['mohawk','모히칸'],['bald','벗겨진 머리'],['shaved','민머리']],
+  style:[['bobRound','둥근 단발'],['bobFlip','뻗침 단발'],['bobLayers','레이어드 단발'],['part','가르마'],['bowl','바가지'],['slick','올백'],['spiky','삐죽머리'],['buzz','짧은 머리'],['curly','곱슬머리'],['bob','단발'],['long','긴 머리'],['pony','묶은 머리'],['mohawk','모히칸'],['bald','벗겨진 머리'],['shaved','민머리']],
   eyeStyle:[['round','동그란 눈'],['oval','세로 눈'],['narrow','가는 눈'],['sleepy','처진 눈'],['sharp','올라간 눈'],['dot','점눈']],
   browStyle:[['straight','일자'],['arch','아치'],['angle','꺾인 눈썹'],['soft','처진 눈썹'],['short','짧은 눈썹'],['none','없음']],
   noseStyle:[['button','동그란 코'],['small','작은 코'],['wide','넓은 코'],['long','긴 코'],['point','뾰족한 코'],['flat','납작한 코']],
@@ -2401,6 +2503,149 @@ function shirtLetters(name) {
   const letters=String(name || '').replace(/\s+/g,'') || GameLocale.translate('나');
   return Array.from(letters);
 }
+function isCenterBob(style){return style==='bobRound'||style==='bobFlip'||style==='bobLayers';}
+// Three bob cuts share a centre part. Each lock has a root on the same
+// deformable scalp as the original hair and can be ruffled or shed separately.
+function buildCenterBob(v,base,accent,rnd){
+  const L=v.look, round=L.style==='bobRound', layers=L.style==='bobLayers';
+  const mirror=L.hairFlip?-1:1, tau=2*Math.PI;
+  const root=(x,y,z)=>dirN(x*mirror,y,z);
+  // Sweep a soft, tapered oval along each guide. The first three coordinates
+  // are measured in head radii. The last two are the radii of the section.
+  function lock(path,axis,d,material,steps=16){
+    const pts=path.map(([x,y,z])=>V3(x*mirror,y,z));
+    const spine=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.45);
+    const widths=new THREE.CatmullRomCurve3(path.map(a=>V3(a[3],a[4],0)),false,'catmullrom',.44);
+    const hint=V3(axis[0]*mirror,axis[1],axis[2]).normalize();
+    const startAxis=axis[3]&&V3(axis[3][0]*mirror,axis[3][1],axis[3][2]).normalize();
+    const seg=16, positions=[],indices=[];
+    for(let i=0;i<=steps;i++){
+      const f=i/steps,p=spine.getPoint(f),t=spine.getTangent(f),r=widths.getPoint(f);
+      const u=startAxis?startAxis.clone().lerp(hint,clamp(f*2.3,0,1)):hint.clone();
+      u.projectOnPlane(t).normalize();
+      const w=V3().crossVectors(t,u);
+      for(let j=0;j<seg;j++){
+        const a=tau*j/seg, c=Math.cos(a)*Math.max(0,r.x),s=Math.sin(a)*Math.max(0,r.y);
+        positions.push(p.x+u.x*c+w.x*s,p.y+u.y*c+w.y*s,p.z+u.z*c+w.z*s);
+        if(i<steps){
+          const b=i*seg+j,k=i*seg+(j+1)%seg;
+          if(i!==0)indices.push(b,k,b+seg);
+          if(i!==steps-1)indices.push(k,k+seg,b+seg);
+        }
+      }
+    }
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    geo.setIndex(indices);
+    const g=new THREE.Group();v.headMesh.add(g);
+    g.userData={d,base:g.quaternion.clone(),mess:0,bobRest:Float32Array.from(positions)};
+    const m=mesh(geo,material,g);
+    m.userData.part='head';v.parts.push(m);v.hair.push(g);
+  }
+  // The nape wraps around the back. Staggered lengths keep the lower edge
+  // from forming one stiff ring when the head turns.
+  function skirt(count,level){
+    const start=[1.045,1.083,1.115][level],step=(tau-2*start)/(count-1);
+    for(let j=0;j<count;j++){
+      const a=start+j*step,sa=Math.sin(a),ca=Math.cos(a),side=sa*sa;
+      const hand=Math.abs(sa)<.05?0:(a<Math.PI?1:-1),wave=rnd(-.031,.031);
+      const end=(round?-.785:layers?-.99:-.923)+.058*ca+wave;
+      const kick=.30+.70*side,fan=round?0:(layers ? .40:.374)*kick;
+      const band=step*(level ? .68:.772), bend=(wave+.075)*Math.abs(sa);
+      const ang=(r,y,width,deep,sweep=0)=>[Math.sin(a+sweep*hand)*r,y,Math.cos(a+sweep*hand)*r,width*band,deep];
+      // Spread out from the centre part to the temples and nape. Rotate each
+      // section gradually from the part's tangent to the cutting line.
+      const z0=ca*.835, y0=Math.sqrt(1-z0*z0);
+      const arc=(f,r,w,b)=>{
+        const u=V3(sa*f,y0*(1-f),lerp(z0,ca,f)).normalize().multiplyScalar(r);
+        return [u.x,u.y,u.z,w*band,b];
+      };
+      const axis=[ca,0,-sa,Math.abs(sa)<.1?[-1,0,0]:[0,z0*hand,-y0*hand]];
+      let curve;
+      if(level===0){
+        curve=[arc(-.053,.982,0,0),arc(.136,1.028,.81,.125),arc(.385,1.048,1.01,.147),
+          arc(.64,1.05,1.02,.159),arc(.84,1.057,1.03,.164),
+          ang(1.048,-.025,1.05,.161),
+          ang(round?1.061:1.051,end*.48,1.08,.166,bend*.34),
+          ang(round ? .996:1.066+fan*.235,end*.79,1.03,.144,bend*.87),
+          ang(round ? .90:1.096+fan*.60,end*.954,.84,.095,bend*1.35),
+          ang(round ? .754:1.12+fan,end+(round ? .023:.062*side),0,0,bend*1.93)];
+      }else if(level===1){
+        // Shorten the outer locks towards the face. A small outward turn
+        // lets the ends read as soft tiers rather than a hard horizontal cut.
+        curve=[ang(.65,.65,0,0,-.15),ang(.972,.48,.81,.14,-.125),
+          ang(1.086,.19,.98,.157,-.098),ang(1.12,-.117,1.02,.145,-.044),
+          ang(1.15+.057*kick,-.38+wave,.95,.118,.018),
+          ang(1.207+.117*kick,-.535+wave,.67,.07,.071),
+          ang(1.251+.208*kick,-.536+wave,0,0,.156)];
+      }else{
+        if(Math.abs(sa)<.655)continue;
+        curve=[ang(.503,.851,0,0,-.185),ang(.785,.676,.73,.129,-.153),
+          ang(1.008,.428,.97,.165,-.136),ang(1.119,.169,.97,.148,-.085),
+          ang(1.193,.008+wave,.78,.097,.001),ang(1.337,-.085+wave,0,0,.105)];
+      }
+      const pivot=level===2 ? .62:level===1 ? .32:(j%4===1?1.51:.07);
+      lock(curve,level?axis.slice(0,3):axis,root(sa,pivot,ca),j%3===1?accent:base,level?16:26);
+    }
+  }
+  skirt(15,0);
+  if(layers){skirt(13,1);skirt(13,2);}
+  for(const sign of [-1,1]){
+    // Curtain bangs open on the midline and clear the eyes.
+    const q=rnd(-.022,.022), h=round ? .03:layers?-.016:0;
+    const bang=(x,y,z,b,w)=>[x*sign,y,z,b,w];
+    lock([bang(-.055,.768,.599,0,0),bang(.138,.862+q,.559,.183,.163),
+      bang(.405,.81+q,.534,.212,.193),bang(.695,.626+q,.465,.215,.19),
+      bang(.957,.388,.399,.191,.173),bang(1.092,.13,.365,.159,.127),
+      bang(layers?1.322:1.09,layers?-.079:-.157,.295,0,0)],
+      [0,0,1],root(.515*sign,.71,.51),base);
+    lock([bang(-.046,.707+h,.69,0,0),bang(.102,.717+q+h,.74,.125,.132),
+      bang(.286,.644+q+h,.765,.14,.147),bang(.53,.494+q+h,.72,.142,.145),
+      bang(.769,.34+q+h,.613,.102,.10),bang(.92,.198+q,.485,.072,.069),
+      bang(.972,.062+q,.412,0,0)],
+      [0,0,1],root(.365*sign,.64,.71),accent);
+  }
+  fitCenterBob(v);
+}
+// Refit the existing locks on face edits, without growing back shed locks,
+// resetting their rotation or rebuilding geometry during ordinary gameplay.
+function fitCenterBob(v){
+  const L=v.look,R=HEAD_R;
+  // Measure while fitting the locks, never by walking their meshes each frame.
+  // The cuddle tilts the head about 22 degrees in either mirror orientation.
+  let upright=0,leaning=0;
+  const cs=Math.cos(.39),sn=Math.sin(.39);
+  const w=faceWidthAt(L.faceShape,0),wx=R*L.headW,hy=R*L.headH;
+  const cheek=Math.max(0,.15*(L.cheekFat-.15)+.07*(L.cheekBone-.25)+.065*(L.jawWidth-1));
+  for(const g of v.hair){
+    const a=g.userData.bobRest;if(!a||g.parent!==v.headMesh)continue;
+    const geo=g.children[0].geometry,p=geo.attributes.position;
+    const at=v.surfacePoint(g.userData.d,-R*.04);g.position.copy(at);
+    let reach2=0;
+    for(let i=0;i<a.length;i+=3){
+      const x=a[i],y=a[i+1],z=a[i+2];
+      const upper=clamp((y-.01)*2,0,1), lower=clamp((.44-y)*2,0,1);
+      const width=w+(faceWidthAt(L.faceShape,y)-w)*upper+cheek*lower*.74;
+      const ear=Math.max(0,.072*L.earSize-.144*w*wx)*Math.exp(-((z+.14)**2/.206+(y-L.earY)**2/.32));
+      const dx=x*(width*wx+ear)-at.x,dy=y*hy-at.y,dz=z*R*.97-at.z;
+      const px=Math.abs(dx+at.x),py=Math.abs(dy+at.y);
+      upright=Math.max(upright,px);
+      leaning=Math.max(leaning,px*cs+py*sn);
+      p.setXYZ(i/3,dx,dy,dz);reach2=Math.max(reach2,dx*dx+dy*dy+dz*dz);
+    }
+    // Keep tip travel comparable to the original bob even on a tall head.
+    g.userData.bobSwing=clamp(.224/Math.sqrt(reach2),.3,1);
+    p.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+  }
+  // Leave room for the idle sway and the small sideways motion during a hug.
+  v.bobWidth=2*(upright+.075);
+  v.bobHugWidth=2*Math.max(upright+(L.style==="bobRound" ? .149 : .105),leaning+.046);
+}
+function fittedBobWidth(v,lean=false){
+  if(!v || !isCenterBob(v.look.style))return 0;
+  return (lean?v.bobHugWidth:v.bobWidth)||0;
+}
+
 class Villain {
   constructor(look=null, hostScene=scene) {
     this.hostScene=hostScene;
@@ -2665,6 +2910,7 @@ ntag.renderOrder = 2;
       slick: [[0, 0.52], [0.6, 0.7], [1.2, 1.24], [1.7, 1.4], [2.4, 1.8], [Math.PI, 1.88]]
     };
     lines.buzz=lines.slick;lines.curly=lines.part;lines.pony=lines.slick;lines.mohawk=lines.spiky;lines.shaved=lines.slick;
+    if(isCenterBob(style))lines[style]=[[0,.703],[.18,.716],[.48,.84],[.78,1.02],[1.02,1.28],[1.26,2.06],[2.1,2.39],[Math.PI,2.44]];
     lines.bob=[[0,.82],[.6,.92],[1.05,1.22],[1.3,2.10],[2.1,2.38],[Math.PI,2.42]];
     lines.long=[[0,.66],[.6,.79],[1.05,1.2],[1.3,2.18],[2.1,2.5],[Math.PI,2.55]];
     const interp = (tab, a) => { for (let i = 1; i < tab.length; i++) if (a <= tab[i][0]) return lerp(tab[i - 1][1], tab[i][1], (a - tab[i - 1][0]) / (tab[i][0] - tab[i - 1][0])); return tab[tab.length - 1][1]; };
@@ -2690,6 +2936,7 @@ ntag.renderOrder = 2;
     cap.userData.part = 'head'; this.parts.push(cap);
     cap.scale.set(1, style === 'slick' ? 0.99 : 1.02, 1.01);
     this.cap = cap;cap.userData.sphereBase=Float32Array.from(cap.geometry.attributes.position.array);
+    if(isCenterBob(style)){buildCenterBob(this,hm,hm2,rnd);return;}
     if(style==='shaved'){cap.visible=false;return;}
     if(style==='buzz')return;
     if(style==='mohawk'){
@@ -2743,10 +2990,15 @@ ntag.renderOrder = 2;
     this.lensMat=[0,1].map(()=>new THREE.MeshStandardMaterial({color:col(sun?'#222c42':'#dff3ff'),transparent:true,opacity:sun?.86:.22,roughness:.08,depthWrite:false}));
     this.crackTex=(()=>{const t=canvasTex(128,128),g=t.g,rr=seededLookRandom(L.hairSeed+72);g.strokeStyle='#fff';g.lineWidth=3;g.lineCap='round';for(let i=0;i<9;i++){let x=64,y=64;g.beginPath();g.moveTo(x,y);const a=i/9*Math.PI*2;for(let k=0;k<4;k++){x+=Math.cos(a+(rr()-.5))*18;y+=Math.sin(a+(rr()-.5))*18;g.lineTo(x,y);}g.stroke();}g.beginPath();g.arc(64,64,20,0,7);g.stroke();return t;})();
     this.lenses=[];this.rims=[];
-    const sc=L.glassSize,ry=(L.glassesStyle==='oval'?.054:square?.056:.068)*sc;
-    let rx=(L.glassesStyle==='oval'?.081:square?.072:.07)*sc;
-    const cen=this.surfacePoint(dirN(L.eyeGap,L.eyeY,.92),-.018);const cy=cen.y+L.glassY;
-    rx=Math.min(rx,Math.max(.032,cen.x-.008));   // 렌즈는 이제 얼굴과 같이 눌리지 않으므로, 좁은 얼굴에서 두 알이 겹치지 않게 막는다
+    const cen=this.surfacePoint(dirN(L.eyeGap,L.eyeY,.92),-.018),cy=cen.y+L.glassY;
+    // 코 쪽 테의 실제 바깥선 사이에 여백을 둔다. 자리가 부족할 때만
+    // 바깥쪽 테 위치를 유지한 채 양 렌즈를 같은 비율로 줄이고 중심을 옮긴다.
+    const baseX=L.glassesStyle==='oval'?.081:square?.072:.07,baseRim=.0078;
+    const halfGap=.009,outer=(baseX+baseRim)*L.glassSize;
+    const inset=Math.max(0,outer+halfGap-cen.x)*.5;
+    const sc=L.glassSize-inset/(baseX+baseRim);
+    const rx=baseX*sc,ry=(L.glassesStyle==='oval'?.054:square?.056:.068)*sc,rim=baseRim*sc;
+    cen.x+=inset;
     // 코(콧대·코끝)가 머리 좌표에서 어디까지 앞으로 나와 있는지. 코 그룹은 코 방향(nd)을 앞, 그에 수직인 쪽을 위로 둔다.
     const nd=dirN(0,L.noseY,1),no=this.surfacePoint(nd,-.03),nform=NOSE_FORMS[L.noseStyle]||NOSE_FORMS.button,ridge=.008+.032*L.bridgeHeight;
     const noseParts=[
@@ -2759,7 +3011,7 @@ ntag.renderOrder = 2;
     const eyeZ0=cen.z+.055,bridgeMid=.004;
     let needBridge=-1,needRim=-1;
     for(const y of [cy+.008,cy+.0215,cy+.031])needBridge=Math.max(needBridge,noseFront(0,y)+.012);
-    for(let i=0;i<=8;i++){const a=Math.PI*(1+i/16);needRim=Math.max(needRim,noseFront(cen.x+Math.cos(a)*rx,cy+Math.sin(a)*ry)+.0078*sc+.004);}
+    for(let i=0;i<=8;i++){const a=Math.PI*(1+i/16);needRim=Math.max(needRim,noseFront(cen.x+Math.cos(a)*rx,cy+Math.sin(a)*ry)+rim+.004);}
     const eyeZ=eyeZ0+clamp(Math.max(needRim-eyeZ0,Math.min(needBridge-(eyeZ0+bridgeMid),.022)),0,.05);
     const arch=Math.max(0,needBridge-(eyeZ+bridgeMid));
     // 머리 옆면이 (높이 y, 깊이 z)에서 얼마나 넓은지. 얼굴형·얼굴 너비·턱·광대 값이 모두 반영된 실제 표면이다.
@@ -2770,7 +3022,7 @@ ntag.renderOrder = 2;
       if(square){const r=.016*sc;shape.moveTo(-rx+r,-ry);shape.lineTo(rx-r,-ry);shape.quadraticCurveTo(rx,-ry,rx,-ry+r);shape.lineTo(rx,ry-r);shape.quadraticCurveTo(rx,ry,rx-r,ry);shape.lineTo(-rx+r,ry);shape.quadraticCurveTo(-rx,ry,-rx,ry-r);shape.lineTo(-rx,-ry+r);shape.quadraticCurveTo(-rx,-ry,-rx+r,-ry);}
       else shape.absellipse(0,0,rx,ry,0,Math.PI*2,false,0);
       const points=shape.getPoints(48).map(p=>V3(p.x,p.y,0));
-      const curve=new THREE.CatmullRomCurve3(points,true);mesh(new THREE.TubeGeometry(curve,56,.0078*sc,7,true),fm,rg);
+      const curve=new THREE.CatmullRomCurve3(points,true);mesh(new THREE.TubeGeometry(curve,56,rim,7,true),fm,rg);
       const lens=mesh(new THREE.ShapeGeometry(shape,28),this.lensMat[s<0?0:1],rg,false);lens.scale.set(.95,.95,1);
       const crack=mesh(new THREE.PlaneGeometry(rx*1.6,ry*1.6),new THREE.MeshBasicMaterial({map:this.crackTex.t,transparent:true,opacity:.9,depthWrite:false}),rg,false);crack.position.z=.002;crack.visible=false;
       this.rims.push(rg);this.lenses.push({lens,crack});
@@ -2995,10 +3247,10 @@ ntag.renderOrder = 2;
     g.save();g.translate(256,112);g.scale(L.mouthWidth,L.mouthHeight);g.translate(-256,-112);
     const cx = 256, cy = 112;
     const hw = 64 + M.wide * 40;
-    // SC_STABILITY_20260918A: preview choices remain editable; no in-game smile.
+    // Keep the in-game frown except for the moment of comfort with the teddy.
     const inGame = this.hostScene === scene;
     const open = M.open; // Keep talking, chewing and hit-reaction mouth movement.
-    const sm = inGame
+    const sm = inGame && !window.__teddy?.active(this)
       ? Math.min(-0.35, Number.isFinite(M.smile) ? M.smile : -0.35)
       : M.smile;
     const sk = inGame ? 0 : M.smirk;
@@ -3215,13 +3467,14 @@ ntag.renderOrder = 2;
       this.parts=this.parts.filter(m=>!old.some(o=>isAttached(m,o)));
       this.releaseVisual(old);this.hair=[];this.buildHair();
     }
+    else if(prev&&isCenterBob(L.style)&&['faceShape','headW','headH','cheekFat','cheekBone','jawWidth','jawLength','templeHollow','earSize','earY','earPoint','earLobe'].some(k=>prev[k]!==L[k]))fitCenterBob(this);
     // 모양 변경 시 두피도 같은 윤곽을 사용한다. 얼굴 변형은 머리카락 좌표에도 적용된다.
     if(this.cap){
       const p=this.cap.geometry.attributes.position,b=this.cap.userData.sphereBase;
       if(b)for(let i=0;i<p.count;i++){const d=V3(b[i*3],b[i*3+1],b[i*3+2]),r=d.length(),q=this.surfacePoint(d.normalize(),r-HEAD_R);p.setXYZ(i,q.x,q.y,q.z);}
       p.needsUpdate=true;this.cap.geometry.computeVertexNormals();this.cap.geometry.computeBoundingSphere();
     }
-    const glassKeys=['glassesStyle','frame','glassSize','glassY','eyeGap','eyeY','faceShape','jawWidth','jawLength','cheekFat','cheekBone','templeHollow','bridgeHeight','nose','noseY','noseStyle','nostrilWidth'];
+    const glassKeys=['glassesStyle','frame','glassSize','glassY','eyeGap','eyeY','faceShape','headW','headH','jawWidth','jawLength','cheekFat','cheekBone','templeHollow','bridgeHeight','nose','noseY','noseStyle','nostrilWidth'];
     if(prev&&glassKeys.some(k=>prev[k]!==L[k])){this.releaseVisual([this.glasses]);this.buildGlasses();}
     this.syncGlassesDamage();
     this.drawName();this.headDirty=true;this.faceDirty=true;this.teethKey='';
@@ -4325,7 +4578,7 @@ function fit() {
   const y1 = L
     ? Math.max(1.93, 1.06 * L.bodyH + G.v.headStandY() + HEAD_R * L.headH + (['spiky', 'mohawk'].includes(L.style) ? .17 : .07))
     : 1.93;
-  const h = Math.max((y1 - y0) * H / avail, 1.5 / camera.aspect);
+  const h = Math.max((y1 - y0) * H / avail, Math.max(1.5,fittedBobWidth(G.v)) / camera.aspect);
   G.viewH = h;
   G.camDist = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   const aim = (y0 + y1) / 2 + (topH - botH) * h / (2 * H);
@@ -4480,6 +4733,7 @@ function voiceLine(v, text, kind, ouch, seconds) {
 }
 
 function updateCharacterMutter(dt) {
+  if(G.care==='teddy')return;
   const v = G.v;
 
   if (!v || G.editing || document.hidden) return;
@@ -5757,6 +6011,7 @@ const CareVoice=(()=>{
   return {say,stop,isSpeaking:()=>!!utterance,available:()=>{refresh();return voices.length>0;}};
 })();
 function careSay(group='comfort',force=false){
+  if(G.care==='teddy')return;
   if(G.mode!=='care'||G.editing||!G.v||!['stand','hug'].includes(G.v.state))return;
   if(!force && (G.time-(G.careLastVoice??-100)<3.4 || (G.react && (!G.react.fired || G.v.mouth.talk>0))))return;
   // 쓰다듬기·박수 등 자동으로 이어지는 말은 읽던 대꾸를 기다린다.
@@ -6105,6 +6360,7 @@ function comfort(amt,lineKey){
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function startHug(){
+  if(window.__teddy?.running)return;
   const v=G.v;if(!v||v.state!=='stand'||G.hug||G.mode!=='care'||G.editing)return;
   cancelPointer();stopSocial();clearAttacks();G.hug=true;v.state='hug';v.stateT=0;v.careAge=0;G.lastAct=G.time;
   G.careAnim=null;v.mouth.talk=0;
@@ -6114,7 +6370,7 @@ function startHug(){
 function endHug(){
   if(!G.hug)return;G.hug=false;SFX.hugStop();CareVoice.stop();RIG.open.forEach(h=>h.visible=false);
   if(G.v&&G.v.state==='hug'){G.v.state='stand';G.v.stateT=0;
-    if(G.mode==='care'&&!G.editing){G.social={kind:'hugRelease',t:0};queueCareReply('release');}}
+    if(G.mode==='care'&&!G.editing&&G.care!=='teddy'){G.social={kind:'hugRelease',t:0};queueCareReply('release');}}
   $('[data-care=hug]').classList.remove('on');
 }
 
@@ -6322,6 +6578,7 @@ $$('[data-tool]').forEach(b => b.addEventListener('click', () => {
 }));
 $$('[data-care]').forEach(b => {
   const k = b.dataset.care;
+  if(k==='teddy'){b.addEventListener('click',()=>Teddy.toggle());return;}
   if(['love','thumb','clap','five'].includes(k)){b.addEventListener('click',()=>{SFX.unlock();startSocial(k);});return;}
   if (k === 'hug') {
     b.addEventListener('pointerdown', e => { e.preventDefault(); SFX.unlock(); b.setPointerCapture(e.pointerId); startHug(); });
@@ -6355,6 +6612,8 @@ function bindSwitch(id, key, fn) {
 }
 bindSwitch('#swSound','sound',v=>{SFX.setOn(v);if(!v)CareVoice.stop();});
 bindSwitch('#swVibe', 'vibe');
+PREF.teddyWhites=PREF.teddyWhites===true;
+bindSwitch('#swTeddyWhites','teddyWhites',value=>window.__teddy?.setEyes(value));
 bindSwitch('#swShake', 'shake');
 
 
@@ -6641,6 +6900,7 @@ function updateVillain(v, dt) {
   v.tie.rotation.z = Math.sin(v.tieSpin) * 0.9; v.tie.rotation.y = v.tieSpin * 0.3;
 
   const mood = moodOf(v),cf=careIsAwkward(v)?careFace(v):null;
+  if(cf && window.__teddy?.active(v))Teddy.face(cf);
   // 상태별 루트
   const R = v.root;
   let lean = 0, armMode = mood === 'smug' ? (v.crossArms ? 'cross' : 'hips') : mood === 'fluster' ? 'guard' : mood === 'beg' ? 'pray' : mood === 'cry' ? 'wipe' : 'hug';
@@ -6852,7 +7112,7 @@ a.hand.rotation.set(0, c.hy, 0);
     if (mood === 'smug') { br = e.s > 0 ? 0.25 : -0.05; by = e.s > 0 ? 0.03 : -0.01; }
     else if (mood === 'fluster') { br = -e.s * 0.3; by = 0.025; }
     else if (mood === 'beg' || mood === 'cry' || mood === 'hug') { br = -e.s * 0.5; by = 0.012; }
-    if(cf){br=e.s>0?-.10:0;by=e.s>0?cf.brow:0;}
+    if(cf){br=e.s>0?-.10:0;by=e.s>0?cf.brow:0;if(cf.relief){br=lerp(br,-.06,cf.relief);by=lerp(by,-.004,cf.relief);}}
     if (softToy.dread && v === G.v && !cf) { br = lerp(br, -e.s*.45, softToy.dread); by = lerp(by, .032, softToy.dread); }
     if (v.ouch > 0) { br=e.s*(v.hitAge<.14?.52:.38);by=-.018; }
     bi.rotation.z = Math.PI / 2 - br - e.s*v.look.browTilt;
@@ -6865,7 +7125,7 @@ a.hand.rotation.set(0, c.hy, 0);
     const clench=v.hitAge<.10 || (v.hitAge>.31 && v.ouch>.12);
     Object.assign(TG,{open:clench?.22:.85,smile:-.8,smirk:0,wide:clench?1.02:.75});M.shape=clench?'grit':'o';
   }
-  else if(cf){Object.assign(TG,{open:cf.mouth,smile:0,smirk:0,wide:.72});M.shape='flat';if(!G.react?.fired)M.talk=0;}
+  else if(cf){Object.assign(TG,{open:cf.mouth,smile:cf.smile??0,smirk:0,wide:.72+(cf.relief||0)*.16});M.shape=cf.relief?'smile':'flat';if(!G.react?.fired)M.talk=0;}
   else if(v.guardHold>0){Object.assign(TG,{open:.10,smile:-.65,smirk:0,wide:.85});M.shape='frown';}
   else if (mood === 'smug') Object.assign(TG,mouthRest(v.look,true)), M.shape = 'smug';
   else if (mood === 'fluster') Object.assign(TG, { open: 0.3, smile: -0.45, smirk: 0, wide: 0.7 }), M.shape = 'o';
@@ -6995,7 +7255,13 @@ if (v._marshmallowChew > 0 && v.ouch <= 0) {
   // 혹
   for (const l of v.lumps) { const u = l.userData; u.cur = damp(u.cur, u.target, 10, dt); l.scale.set(u.cur * 1.1, u.cur, u.cur * 0.9); }
   // 머리카락 헝클어짐
-  for (const h of v.hair) if (h.userData.mess > 0 && h.parent === v.headMesh) { h.quaternion.copy(h.userData.base); h.rotateZ(h.userData.mess * Math.sin(h.id * 7.3) * 0.9); h.rotateX(h.userData.mess * Math.cos(h.id * 3.1) * 0.5); }
+  for(const h of v.hair){
+    const u=h.userData;
+    if(h.parent!==v.headMesh || !(u.mess>0))continue;
+    const amt=u.mess*(u.bobSwing??1);
+    h.quaternion.copy(u.base);
+    h.rotateZ(amt*Math.sin(h.id*7.3)*.9);h.rotateX(amt*Math.cos(h.id*3.1)*.5);
+  }
   // 볼 잡기 스프링
   if (!(G.ptr && G.ptr.grab && G.ptr.grab.kind === 'cheek') && (v.grabOff.lengthSq() > 1e-7 || v.grabVel.lengthSq() > 1e-6)) {
     v.grabVel.addScaledVector(v.grabOff, -700 * dt); v.grabVel.multiplyScalar(Math.exp(-7 * dt));
@@ -7103,7 +7369,7 @@ function step(dt) {
   }
   if(G.hitstop>0)simDt=0; // doContact may have begun a stop during this very frame.
   if(G.v){
-    updateGrab(dt);updateToolHold(dt);updateSocial(dt);updateVillain(G.v,simDt);
+    updateGrab(dt);updateToolHold(dt);updateSocial(dt);window.__teddy?.tick(G.v,simDt);updateVillain(G.v,simDt);
     if(G.attacks.some(a=>a.hitDone&&a.t<=a.k.contact+(TOOL_SPEC[a.toolKind]?.dwell??.025))){
       G.v.root.updateMatrixWorld(true);
       for(const a of G.attacks)if(a.hitDone&&a.t<=a.k.contact+(TOOL_SPEC[a.toolKind]?.dwell??.025))poseAttack(a);
@@ -7112,6 +7378,7 @@ function step(dt) {
   drainAttackQueue();updateIdleTool(dt);
 
   updateCareHands(dt);
+  if(window.__teddy?.active(G.v))Teddy.pose(G.v);
   updateParticles(simDt, G);
   updateFlashes(dt);
   G.rub = Math.max(0, (G.rub || 0) - dt * 2);
@@ -7128,12 +7395,13 @@ function updateCamera(dt) {
   const kd=G.kickDir||V3(),kick=PREF.shake?G.kick:0,push=PREF.shake?G.punchIn:0;
   const off = G.camOff || (G.camOff = V3());
   let want = V3();
-  if (v && v.state === 'hug') {
+  if (v && window.__teddy?.active(v)) Teddy.frameCamera(v,want);
+  else if (v && v.state === 'hug') {
     const head=v.headMesh.getWorldPosition(V3()),H=innerHeight,W=innerWidth;
     const top=$('#settingsBtn').getBoundingClientRect().bottom+14;
     const bottom=H-$('.dock').getBoundingClientRect().top+78;
     const avail=Math.max(150,H-top-bottom),span=.91*v.look.headH;
-    const view=Math.max(span*H/avail,1.02/(W/H));
+    const view=Math.max(span*H/avail,Math.max(1.02,fittedBobWidth(v))/(W/H));
     const distance=Math.max(2.8,view/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))))+head.z;
     const aim=head.y-.04+(top-bottom)*view/(2*H);
     want.set(0,aim-G.camTarget.y,distance-G.camDist);
@@ -7143,11 +7411,15 @@ function updateCamera(dt) {
     const cy = lying ? 0.4 : R.position.y + 0.9;
     want.set(cx * 0.9, (cy - G.camTarget.y) * 0.6, G.camDist * (innerWidth < innerHeight ? 0.45 : 0.15));
   }
-  off.x = damp(off.x, want.x, 3, dt); off.y = damp(off.y, want.y, 3, dt); off.z = damp(off.z, want.z, 3, dt);
+  const follow=window.__teddy?.pullingBack?7.7:3;
+  off.x = damp(off.x, want.x, follow, dt); off.y = damp(off.y, want.y, follow, dt); off.z = damp(off.z, want.z, follow, dt);
   camera.position.set(camBase.x+off.x+kd.x*kick+(Math.random()-.5)*sh,camBase.y+off.y+kd.y*kick+(Math.random()-.5)*sh,camBase.z+off.z-G.camDist*push);
+  // A short landscape screen can put the camera below the play mat.
+  if(G.mode==='care'&&innerWidth>innerHeight&&camera.position.y<.64)camera.position.y=.64;
   camera.lookAt(G.camTarget.x + off.x + (Math.random() - 0.5) * sh, G.camTarget.y + off.y + (Math.random() - 0.5) * sh, 0);
   camera.updateMatrixWorld();
   softToy.update(dt);
+  window.__teddy?.placeBubble();
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -8629,8 +8901,15 @@ function lookIcon(kind,value='',L=LOOK_DEFAULT){
   else if(kind==='hair'||kind==='style'){
     p=face()+basicEyes+line('M35 48Q40 51 45 48',2);
     const hp={part:'M20 38Q14 11 34 12Q62 3 61 38L54 27Q40 28 35 17Q32 29 23 31Z',bowl:'M18 39V26C18 7 62 7 62 26V39L55 29H25L25 39Z',slick:'M20 35Q15 17 30 10Q47 3 60 20L60 35L55 26Q39 27 25 24Z',spiky:'M19 35L13 22L24 24L22 10L33 17L39 3L46 16L57 10L56 22L67 20L60 36L52 24L27 25Z',buzz:'M21 29C19 8 61 8 59 29L53 23H28Z',bob:'M14 57V30C14 3 66 3 66 30V57L56 52L55 28L25 28L24 55Z',long:'M12 63L15 28C16 3 64 3 65 28L69 63L57 63L53 27L40 22L27 29L23 63Z',pony:'M20 33Q15 10 37 11Q61 6 62 29L66 30Q78 44 69 60L61 55L63 34L54 26Q34 27 27 24Z',mohawk:'M31 24L30 13L36 16L40 3L45 14L51 10L49 26Z',bald:'M20 30L25 29L25 44L20 39ZM60 30L55 29L55 44L60 39Z',shaved:''};
+    hp.bobRound='M40 12C32 4 15 13 15 32C15 46 13 55 26 55Q22 45 25 32Q36 29 40 17Q44 29 55 32Q58 45 54 55C67 55 65 46 65 32C65 13 48 4 40 12Z';
+    hp.bobFlip='M40 12C30 4 17 15 16 32C15 44 15 51 8 55Q17 60 26 54C23 48 24 39 25 31Q35 29 40 17Q45 29 55 31C56 39 57 48 54 54Q63 60 72 55C65 51 65 44 64 32C63 15 50 4 40 12Z';
+    hp.bobLayers='M40 12C31 4 20 13 18 25Q16 32 12 35L17 35Q15 44 9 47L15 47Q13 54 5 58Q16 63 27 56Q23 48 25 32Q35 30 40 17Q45 30 55 32Q57 48 53 56Q64 63 75 58Q67 54 65 47L71 47Q65 44 63 35L68 35Q64 32 62 25C60 13 49 4 40 12Z';
     if(value==='curly'){p+=`<g fill="${hair}" stroke="${ink}" stroke-width="1.3">`+[[22,26],[25,18],[33,14],[43,14],[52,18],[58,26],[25,31],[35,25],[47,24],[56,32]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7"/>`).join('')+'</g>';}
     else if(hp[value||'part'])p+=`<path d="${hp[value||'part']}" fill="${hair}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
+    if(isCenterBob(value)){
+      p+=line('M36 14Q28 14 24 23M44 14Q52 14 56 23',2.5,'#ffffff70');
+      p+=line(value==='bobRound'?'M19 32Q17 46 21 49M61 32Q63 46 59 49':value==='bobFlip'?'M20 32Q20 48 16 52M60 32Q60 48 64 52':'M23 28Q22 37 16 41M57 28Q58 37 64 41M20 44Q19 52 14 55M60 44Q61 52 66 55',1.7,'#ffffff55');
+    }
     if(value==='part'||value==='slick')p+=line(value==='part'?'M34 15Q41 24 54 23':'M26 17Q43 9 54 20',1.5,'#ffffff77');
     if(value==='bald')p+=line('M33 17Q39 11 43 19M38 16Q42 9 48 18',1.8,hair);
     if(value==='shaved')p+=line('M28 24Q33 19 37 19',3,'#ffffff99');
@@ -8693,7 +8972,7 @@ const AppearanceEditor=(()=>{
   function undo(delta){const n=E.at+delta;if(n<0||n>=E.history.length)return;E.at=n;replaceDraft(E.history[n],false);syncHistory();}
   function changed(k,v,record=true){E.draft[k]=v;if(k==='stacheStyle')E.draft.stache=v!=='none';if(k==='glassesStyle')E.draft.square=v==='square';E.dirty=true;if(record)commit();}
   function colours(key,title,palette=key){return `<section class="look-section"><h3>${title}</h3><div class="look-swatches" role="group" aria-label="${title}">${LOOK_PALETTES[palette].map((c,i)=>`<button class="look-swatch" style="--swatch:${c}" data-look-colour="${key}" data-value="${c}" aria-pressed="${E.draft[key]===c}" aria-label="${title} ${i+1}" title="${c}"></button>`).join('')}</div></section>`;}
-  function choices(key,title){return `<section class="look-section"><h3>${title}<small>${LOOK_OPTIONS[key].length}가지</small></h3><div class="look-grid" role="group" aria-label="${title}">${LOOK_OPTIONS[key].map(([id,name])=>`<button class="look-choice" data-look-choice="${key}" data-value="${id}" aria-pressed="${E.draft[key]===id}">${lookIcon(key,id,E.draft)}<span>${name}</span></button>`).join('')}</div></section>`;}
+  function choices(key,title,options=LOOK_OPTIONS[key]){return `<section class="look-section"><h3>${title}<small>${options.length}가지</small></h3><div class="look-grid" role="group" aria-label="${title}">${options.map(([id,name])=>`<button class="look-choice" data-look-choice="${key}" data-value="${id}" aria-pressed="${E.draft[key]===id}">${lookIcon(key,id,E.draft)}<span>${name}</span></button>`).join('')}</div></section>`;}
   function valueLabel(k,v){if(['eyeTilt','browTilt'].includes(k))return `${Math.round(v*180/Math.PI)}°`;if(['eyeY','noseY','mouthY','browY','moleX','moleY','glassY'].includes(k))return Math.round(v*100);if(['eyeGap','browGap'].includes(k))return Math.round(v*100);return `${Math.round(v*100)}%`;}
   function sliders(items,heading='세부 조절'){return `<section class="look-section"><h3>${heading}</h3><div class="look-sliders">${items.map(([k,title])=>{const [min,max,step]=LOOK_RANGES[k];return `<div class="look-slider"><label class="look-slider-name" for="look-range-${k}">${title}</label><button class="look-step" data-look-step="${k}" data-delta="-1" aria-label="${title} 줄이기">−</button><div class="look-slider-track"><input id="look-range-${k}" data-look-range="${k}" type="range" min="${min}" max="${max}" step="${step}" value="${E.draft[k]}" aria-label="${title}"><span class="look-slider-grab" data-look-grab="${k}"></span></div><button class="look-step" data-look-step="${k}" data-delta="1" aria-label="${title} 늘리기">+</button><output id="look-out-${k}" for="look-range-${k}">${valueLabel(k,E.draft[k])}</output></div>`;}).join('')}</div></section>`;}
   function check(k,title){return `<label class="look-check"><input type="checkbox" data-look-check="${k}" ${E.draft[k]?'checked':''}>${title}</label>`;}
@@ -8702,7 +8981,9 @@ const AppearanceEditor=(()=>{
     const el=$('#lookControls'),scroll=el.scrollTop;const L=E.draft;let s='';
     const intro=(h,n)=>`<h3 class="look-section-label">${h}</h3><p class="look-section-note">${n}</p>`;
     if(E.tab==='face')s=intro('인상의 시작, 얼굴','모양을 고른 뒤 가로·세로 비율을 맞춰 보세요.')+choices('faceShape','얼굴형')+colours('skin','피부색')+sliders([['headW','얼굴 너비'],['headH','얼굴 길이'],['jawWidth','턱 너비'],['jawLength','턱 길이'],['cheekFat','볼살'],['cheekBone','광대'],['templeHollow','관자놀이']]);
-    if(E.tab==='hair')s=intro('머리 하나로 다른 사람','앞모습과 옆모습을 번갈아 확인해 보세요.')+choices('style','머리 모양')+colours('hair','머리색')+check('hairFlip','가르마·머리 방향 뒤집기');
+    if(E.tab==='hair')s=choices('style','가운데 가르마 단발',LOOK_OPTIONS.style.slice(0,3))
+      +colours('hair','머리색')+check('hairFlip','가르마·머리 방향 뒤집기')
+      +choices('style','다른 머리 모양',LOOK_OPTIONS.style.slice(3));
     if(E.tab==='eyes')s=intro('눈빛까지 취향대로','눈과 눈썹을 같이 보면서 맞춰 보세요.')+choices('eyeStyle','눈 모양')+colours('eyeColor','눈동자 색')+sliders([['eyeSize','눈 크기'],['eyeGap','눈 간격'],['eyeY','눈 높이'],['eyeTilt','눈 기울기']],'눈 세부 조절')+choices('browStyle','눈썹 모양')+colours('browColor','눈썹 색','hair')+sliders([['brow','눈썹 두께'],['browWidth','눈썹 길이'],['browGap','눈썹 간격'],['browY','눈썹 높이'],['browTilt','눈썹 기울기']],'눈썹 세부 조절');
     if(E.tab==='nose')s=intro('코와 귀','살짝 돌려서 옆모습도 확인해 보세요.')+choices('noseStyle','코 모양')+sliders([['nose','코 크기'],['noseY','코 위치'],['nostrilWidth','콧볼 넓이'],['bridgeHeight','콧대 높이']],'코 세부 조절')+sliders([['earY','귀 높이'],['earSize','귀 크기'],['earPoint','귀 끝 모양'],['earLobe','귓볼 길이']],'귀 세부 조절');
     if(E.tab==='mouth')s=intro('말하지 않아도 보이는 성격','기본 인상은 고정하고, 말하기·울기 표정은 그대로 살아 있어요.')+choices('mouthStyle','기본 입 모양')+colours('lipColor','입술 색')+sliders([['mouthWidth','입 너비'],['mouthHeight','입 두께'],['mouthY','입 위치'],['mouthForward','돌출입']]);
@@ -10521,6 +10802,7 @@ if (G.tool==='brick') {
   // 감사/수줍음 분기는 사용하지 않는다.
   // 같은 동작이 연속으로 나오는 것도 피한다.
   queueCareReply = function(group) {
+  if(G.care==='teddy')return;
     const v = G.v;
 
     if (
@@ -12144,9 +12426,9 @@ if (marshmallowButton) {
     body.tools-grid #careTools .care-strip > .hold { touch-action:none!important }
     body:has([data-tool="toy"].on) #ngItemHelp .ng-help-note:only-child::before { display:none }
     /* Nine hit tools, still two rows. Keep the second row centred. */
-    body.tools-grid #hitTools:not([hidden]) { grid-template-columns:repeat(10,minmax(0,1fr))!important }
-    body.tools-grid #hitTools .tool { grid-column:span 2 }
-    body.tools-grid #hitTools .tool:nth-child(6) { grid-column:2 / span 2 }
+    body.tools-grid #careTools .care-strip, body.tools-grid #hitTools:not([hidden]) { grid-template-columns:repeat(10,minmax(0,1fr))!important }
+    body.tools-grid #careTools .care-strip>.tool, body.tools-grid #hitTools .tool { grid-column:span 2 }
+    body.tools-grid #careTools .care-strip>.tool:nth-child(6), body.tools-grid #hitTools .tool:nth-child(6) { grid-column:2 / span 2 }
     html:lang(ja) body #hitTools [data-tool=pan],
     html:lang(en) body #hitTools [data-tool=rope],
     html:lang(en) body #hitTools [data-tool=tissue] {
@@ -12295,6 +12577,20 @@ function ngPoseHug(v,dt){
     localPoints[3].lerpVectors(V3(side*(rx+.16),y+.025,rz+.12),localPoints[3],u);
     if(u<.6)localPoints[3].x=side*(rx+.16);
     const points=localPoints.map(p=>core.localToWorld(p));
+    if(window.__teddy?.active(v)){
+      // Extend each player sleeve to the edge even with the narrowest avatar.
+      const front=points[1];
+      points[0].set(front.x+side*.79,front.y-.95,front.z+.75);
+    }
+    if(window.__teddy?.active(v)||isCenterBob(v.look.style)){
+      // Continue the existing sleeve ray past the side of the camera frustum.
+      // Keep the elbow, palm and the direction of the visible sleeve intact.
+      const start=points[0],elbow=points[1],cam=camera.position;
+      const slope=camera.aspect*Math.tan(camera.fov*Math.PI/360);
+      const gap=(cam.z-elbow.z)*slope+.18-side*(elbow.x-cam.x);
+      const reach=side*(start.x-elbow.x)+slope*(start.z-elbow.z);
+      if(reach>0 && gap>reach)start.sub(elbow).multiplyScalar(gap/reach).add(elbow);
+    }
     h.visible=true;h.userData.ngHugPalm=true;h.traverse(o=>{if(o.userData.ngSleeve)o.visible=false;});
     h.position.copy(points[3]);
     const f=V3(0,0,1).transformDirection(core.matrixWorld),up=V3(-side*.28,1,0).transformDirection(core.matrixWorld);
@@ -12445,6 +12741,7 @@ function ngPoseHug(v,dt){
       toy:['톡톡 · 누른 채 드래그']
     },
     care:{
+      teddy:[['꾹 안기','같이 안기'],['곰인형 다시 톡','돌려받기']],
       hand:[['짧게 톡','토닥토닥'],['누른 채 문지르기','쓰다듬기'],['얼굴을 문지르기','눈물·코피 닦기'],'체력 회복'],
       hug:[['버튼을 꾹 누르기','등을 감싸 안기'],['손 놓기','풀기'],'체력 회복'],
       love:[['버튼을 톡','손가락 하트와 사랑한다는 말'],['화면을 톡','한 번 더'],'체력 회복'],
@@ -12458,7 +12755,7 @@ function ngPoseHug(v,dt){
 
 
   const hitOrder=['hand','rope','brick','hammer','pan','bat','chair','tissue','toy'];
-  const careOrder=['hand','hug','love','thumb','clap','five','bandage','comfort'];
+  const careOrder=['teddy','hug','hand','love','thumb','clap','five','bandage','comfort'];
   for(const k of hitOrder){const b=$(`[data-tool="${k}"]`);if(b)$('#hitTools').append(b);}
   for(const k of careOrder){const b=$(`[data-care="${k}"]`);if(b)$('#careTools .care-strip').append(b);}
   const frames=[];
@@ -12498,6 +12795,7 @@ function ngPoseHug(v,dt){
   function showItemHelp(){
     // 먹이기·씻기기는 명언 한 줄만 두고 설명란을 띄우지 않는다.
     itemHelp.hidden=auxMode();if(auxMode())return;
+    if(window.__teddy?.running){ngSetItemHelp(itemHelp,['…']);return;}
     ngSetItemHelp(itemHelp,help[G.mode]?.[G.mode==='hit'?G.tool:(G.hug?'hug':G.care)]||['아이템을 선택해 주세요.'],arguments[0]===true);
   }
   const originalHint=setHint;
@@ -12896,7 +13194,7 @@ function ngPoseHug(v,dt){
     if(weight<=.001)return;
     v.root.updateMatrixWorld(true);
     const origin=a.sh.position.clone(),delta=v.torso.worldToLocal(world.clone()).sub(origin);
-    const distance=Math.min(delta.length(),.575);if(distance<.001)return;
+    const distance=Math.min(delta.length(),G.care==='teddy'&&G.mode==='care'?.91:.575);if(distance<.001)return;
     const axis=delta.normalize(),L=lerp(.2,Math.max(.2,(distance+.008)/2),weight),stretch=L/.2,rec=v._bodyCloth?.arms.find(r=>r.a===a);
     a.el.position.y=a.hand.position.y=-L;
     if(rec?.upper){rec.upper.position.y=-.10*stretch;rec.upper.scale.y=stretch;}
@@ -13193,7 +13491,7 @@ function ngPoseHug(v,dt){
     updateSparkles(dt);v.root.updateMatrixWorld(true);protectPlayerArms();return result;
   };
   renderMode();showItemHelp();
-  window.__NG2={version:'NG4_20260919',config:CFG,beginIntro,beginTitle,afterAppearance,recover,dodgeChance,throwFood,cancelAux,
+  window.__NG2={version:'NG4_20260919',config:CFG,beginIntro,beginTitle,clearDialogue,mealArm,afterAppearance,recover,dodgeChance,throwFood,cancelAux,
     inspect:()=>({mode:G.mode,intro:introStage,foods:foods.length,foodPhases:foods.map(p=>p.phase),eating:!!eating,
       washing:!!auxPointer,water:water.count,waterDrops:waterDrops.length,stains:stains.length,crumbs:crumbs.length,foodPositions:foods.map(p=>({type:FOOD_MENU[p.type].name,phase:p.phase,xyz:p.g.position.toArray(),scale:p.g.scale.toArray()})),stats:{...stats},sparkles:sparks.count,health:G.v?health(G.v):0,dodgeChance:dodgeChance(G.v)})};
   if(window.__api)Object.assign(window.__api,{step,applyHit,comfort,startSocial,setHint,careSay,updateCareReply});
@@ -14182,6 +14480,7 @@ paintSplat(p.x, clamp(p.z, -1.55, 1.55), .16, '#4e861b', .92);
     stopSocial();
     clearAttacks();
 
+    window.__teddy?.stop();
     state.mode = mode;
     state.routine = routine;
     state.actor = G.v;
@@ -17299,6 +17598,410 @@ const softToy = (() => {
   }
   return {press,update,reset,pause,get glance(){return glance;},get side(){return side;},get vertical(){return vertical;},
     get dread(){return dread;},get knifeSide(){return knifeSide;},__dyn:dyn,__au:au};
+})();
+
+/* One reusable plush, attached to the same moving torso as the arms. */
+const Teddy=window.__teddy=(()=>{
+  const T=THREE,thought=document.createElement('div'),copy=document.createElement('span');
+  thought.id='bearThought';thought.hidden=true;thought.setAttribute('role','status');
+  thought.append(copy,document.createElement('i'),document.createElement('i'));document.body.append(thought);
+  // One unspoken thought per hug. Skipping a hug before the bubble appears keeps its line.
+  const thoughts=["날 좀 놔줘…", "이런 걸로\n위안을 받다니\n한심…", "혼자서 할 줄\n아는 게 없나?"];
+  const remaining=[];
+  let lastThought=-1,thoughtStart=0,shown=false;
+  function readyThought(){
+    if(!remaining.length){
+      const pool=thoughts.map((_,i)=>i);
+      while(pool.length){
+        const eligible=remaining.length?pool:pool.filter(i=>i!==lastThought);
+        const i=eligible[Math.floor(Math.random()*eligible.length)];
+        remaining.push(i);pool.splice(pool.indexOf(i),1);
+      }
+    }
+    const index=remaining[0];
+    shown=false;
+    thoughtStart=index===0?3.28:2.60;
+    thought.classList.toggle('long',index!==0);
+    GameLocale.text(copy,thoughts[index]);
+  }
+  const ramp=(a,b,t)=>{const x=clamp((t-a)/(b-a),0,1);return x*x*(3-2*x);};
+  const beat=(a,b,c,d,t)=>ramp(a,b,t)*(1-ramp(c,d,t));
+  let toy=null,owner=null,age=0,depart=-1,leaveFrom=0,hold=0,grip=0,tuck=0,relief=0,
+    press=0,pressed=false,extra=-10,thoughtLevel=0,given=false;
+  const group=(parent,x=0,y=0,z=0)=>{const a=new T.Group();parent.add(a);a.position.set(x,y,z);return a;};
+  function makeToy(){
+    const base=group(scene),body=group(base),head=group(base,0,.19,.012),eyes=[],paws=[];
+    base.name='teddy';base.visible=false;
+    const ball=new T.SphereGeometry(1,28,18),small=new T.SphereGeometry(1,15,10);
+    function oval(g,m,x,y,z,w,h,d){
+      const a=mesh(w>=.057?ball:small,m,g,false);a.position.set(x,y,z);a.scale.set(w,h,d);return a;
+    }
+    // Short fibres and uneven dye, shared by all fabric parts.
+    const cv=document.createElement('canvas');cv.width=512;cv.height=256;
+    const g=cv.getContext('2d');g.fillStyle='#e4e4e4';g.fillRect(0,0,512,256);
+    let seed=312;
+    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<27000;i++){
+      const x=rand()*512,y=rand()*256;
+      g.strokeStyle=rand()>.51?'#ffffffbf':'#99999960';
+      g.beginPath();g.lineWidth=1+rand();g.moveTo(x,y);g.lineTo(x+rand()*3-1.5,y+rand()*2+.65);g.stroke();
+    }
+    const weave=new T.CanvasTexture(cv);
+    const cloth=color=>mat(color,{map:weave,roughness:1});
+    const fur=cloth('#c8844f'),honey=cloth('#de9b60'),ear=cloth('#f1aa83'),vanilla=cloth('#ffe4b3'),
+      ribbon=cloth('#bf383a'),red=cloth('#ed5151'),ink=mat('#392432',{roughness:.62}),
+      white=mat('#fffaf1'),pupil=mat('#19151c',{roughness:.26}),shine=new T.MeshBasicMaterial({color:0xffffff});
+    function thread(parent,m,r,points){
+      const curve=new T.CatmullRomCurve3(points.map(p=>V3(...p)));
+      return mesh(new T.TubeGeometry(curve,10,r,6,false),m,parent,false);
+    }
+    oval(body,fur,0,-.006,0,.139,.168,.105);
+    oval(body,vanilla,0,-.023,.069,.094,.112,.049);
+    oval(head,honey,0,0,0,.169,.141,.132);
+    oval(head,vanilla,0,-.045,.114,.086,.057,.039);
+    oval(head,ink,0,-.027,.154,.032,.020,.015);
+    oval(head,shine,-.011,-.021,.168,.005,.0027,.002);
+    thread(head,ink,.003,[[0,-.031,.16],[0,-.048,.154],[0,-.063,.152]]);
+    for(const s of [-1,1])thread(head,ink,.003,[[0,-.059,.152],[s*.014,-.067,.151],[s*.026,-.068,.148],[s*.034,-.063,.147]]);
+    const seam=cloth('#884b30');
+    for(let i=0;i<5;i++){
+      const a=.26+i*.224;
+      oval(head,seam,0,.141*Math.sin(a),.132*Math.cos(a),.0019,.009,.0018).rotation.x=-a*.91;
+    }
+    for(const s of [-1,1]){
+      const earRoot=group(head,.132*s,.098,-.009);
+      oval(earRoot,fur,0,0,0,.062,.061,.044);
+      oval(earRoot,ear,0,0,.027,.043,.042,.022);
+      const eye=group(head,.073*s,.014,.119);
+      const whitePart=oval(eye,white,0,0,0,.0245,.0255,.013);
+      const bead=oval(eye,pupil,0,0,.008,.019,.019,.013);
+      const glint=oval(eye,shine,-.005,.006,.020,.0036,.0036,.0019);
+      eyes.push({s,whitePart,bead,glint,earRoot});
+      const arm=group(body,s*.109,.064,.004);
+      oval(arm,honey,0,-.066,0,.05,.103,.052);
+      oval(arm,vanilla,0,-.124,.032,.033,.034,.02);
+      const leg=group(body,.082*s,-.118,.016);
+      oval(leg,fur,0,-.037,.023,.063,.078,.068);
+      oval(leg,honey,0,-.069,.065,.07,.066,.052);
+      oval(leg,vanilla,0,-.076,.105,.047,.043,.021);
+      for(let j=-1;j<=1;j++)oval(leg,ear,j*.019,-.064+.005*(1-Math.abs(j)),.126,.006,.007,.0025);
+      oval(leg,ear,0,-.087,.126,.019,.011,.003);
+      paws.push({s,arm,leg});
+      const loop=oval(body,ribbon,.033*s,.062,.124,.038,.026,.016);loop.rotation.z=s*.23;
+      const tail=oval(body,ribbon,.024*s,.029,.116,.013,.033,.006);tail.rotation.z=s*.48;
+    }
+    oval(body,red,0,.059,.141,.019,.019,.013);
+    const shade=document.createElement('canvas');shade.width=shade.height=64;
+    const sc=shade.getContext('2d'),gradient=sc.createRadialGradient(32,32,4,32,32,32);
+    gradient.addColorStop(0,'#392322');gradient.addColorStop(1,'rgba(57,35,34,0)');
+    sc.fillStyle=gradient;sc.fillRect(0,0,64,64);
+    const shadow=mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false}),scene,false);
+    shadow.renderOrder=3;shadow.rotation.x=-Math.PI/2;shadow.visible=false;
+    return {base,body,head,eyes,paws,shadow};
+  }
+  function setEyes(withWhite){
+    if(!toy)return;
+    for(const {bead,glint,whitePart} of toy.eyes){
+      whitePart.visible=withWhite;
+      const r=withWhite?.0156:.0192;
+      bead.position.z=withWhite?.012:.006;
+      bead.scale.set(r,r,withWhite?.009:.013);
+      glint.position.set(-.005,.006,withWhite?.0205:.0185);
+    }
+  }
+  // One simulation clock governs contact, separation and the little footsteps.
+  const SNAP=5.96, LAND=SNAP+.56, RUN=LAND+.46, floorZ=.55, landX=-.27;
+  const launchPose=V3(), gripOffset=V3();
+  let launched=false,runEdge=0,pace=0,stepCount=0,exitTime=Infinity;
+  const tk=$('[data-care=teddy]'),hk=$('[data-care=hug]');
+  function clearRun(){
+    launched=false;exitTime=Infinity;stepCount=0;
+    tk.disabled=hk.disabled=false;
+    if(toy){
+      toy.shadow.visible=false;
+      for(const paw of toy.paws) paw.leg.position.y=-.118;
+    }
+  }
+  function cadence(initial=false){
+    // Use the camera's actual frustum, including in landscape.
+    const edge=Math.max(.61,(camera.position.z-floorZ)*Math.tan(camera.fov*Math.PI/360)*camera.aspect+camera.position.x);
+    runEdge=edge+.235;
+    if(initial)pace=clamp((edge-landX+.1)/1.45,1.06,2.25);
+  }
+  function footfall(t){
+    const u=Math.max(0,t-RUN);
+    return u<.19 ? .5*u*u/.19 : u-.095;
+  }
+  function cue(oldTime){
+    if(depart>=0)return;
+    if(oldTime<5.39&&age>=5.39)SFX.rubStroke(52,0);
+    if(oldTime<SNAP&&age>=SNAP){
+      launched=true;
+      if(G.hug)endHug();
+      tk.disabled=hk.disabled=true;
+      SFX.plush('flick',0);setHint();
+    }
+    if(!launched)return;
+    if(oldTime<LAND&&age>=LAND){SFX.plush('land',-.27);cadence(true);}
+    if(age>=RUN && !Number.isFinite(exitTime)){
+      cadence();
+      const x=landX+pace*footfall(age);
+      const n=1+Math.floor(footfall(age)*Math.max(7.4,pace*5.5));
+      if(n>stepCount && x<runEdge){SFX.plush('foot',clamp(x/runEdge,-.7,.8),n%2);stepCount=n;}
+      if(x>runEdge)exitTime=age;
+    }
+    if(age>exitTime+.93)stop();
+  }
+  function lookAway(f){
+    const u=age-SNAP,wake=ramp(1.02,1.23,u),gaze=ramp(1.12,1.41,u);
+    const follow=ramp(RUN+.24,RUN+Math.max(.88,(runEdge-landX)/pace*.93),age);
+    const settle=ramp(.23,.89,age-exitTime);
+    if(u<0)return;
+    const blink=beat(1.46,1.52,1.57,1.66,u);
+    // Still cuddling for a beat after the bear has managed to get free.
+    f.x=lerp(lerp(f.x,.44,gaze)-.025*follow,-.055,settle);
+    f.y=lerp(lerp(f.y,-.16+.64*follow,gaze),.045,settle);
+    f.z=lerp(f.z,.04-.077*follow,gaze)*(1-settle);
+    f.open=lerp(.98*wake*(1-blink),.76,settle);
+    f.px=lerp((-.015+.036*follow)*wake,.008,settle);
+    f.py=lerp(-.02+.013*follow,0,settle);
+    f.mouth=.013+.119*beat(1.11,1.38,1.75,2.03,u);
+    f.smile=lerp(f.smile,-.36,ramp(1.13,1.46,u));
+    f.relief=1-wake;f.brow=.022*wake;
+  }
+  function freeBear(v,base,head,body,paws,eyes,size){
+    if(Number.isFinite(exitTime)){base.visible=toy.shadow.visible=false;return;}
+    const t=age,u=t-SNAP,ground=t-LAND,run=t-RUN;
+    const flight=clamp(u/(LAND-SNAP),0,1),air=Math.sin(Math.PI*flight);
+    const skid=beat(0,.075,.10,.235,ground);
+    const rebound=beat(.13,.235,.245,.36,ground);
+    const settle=ramp(.01,.26,ground);
+    const spin=ramp(-.28,.03,run),walk=ramp(-.031,.19,run);
+    const phase=footfall(t)*Math.PI*Math.max(7.4,pace*5.5),step=Math.sin(phase)*walk;
+    const stomp=Math.pow(Math.sin(phase),2)*walk;
+    const h=1-.157*skid+.042*rebound+.055*air;
+    const width=1+.131*skid-.032*rebound-.048*air;
+    const x=lerp(launchPose.x,landX,flight)+pace*footfall(t);
+    const z=lerp(launchPose.z,floorZ,flight)+.06*air;
+    const floorY=.006+.279*size;
+    const y=lerp(launchPose.y,floorY,flight)+.5*9.8*u*Math.max(0,LAND-t)
+           +size*(-.043*skid+.014*rebound+.026*stomp);
+    base.position.set(x,y,z);
+    base.scale.set(size*width,size*h,size*width);
+    base.rotation.set(.035+.11*skid+.10*walk,lerp(-.05,.165,flight)+spin*1.26,
+      .21*air-.041*skid-.038*step);
+    head.position.set(0,.19-.012*skid+.005*stomp,.012);
+    head.rotation.set(.04*skid-.074*walk,0,-.087*air+.021*step);
+    head.scale.set(1+.061*skid,1-.051*skid,1);
+    body.scale.set(1,1,1);
+    for(const a of eyes){
+      a.earRoot.rotation.z=-a.s*(.32+.4*air-.16*skid);
+      a.earRoot.position.y=.098-.008*skid+.006*stomp;
+    }
+    for(const {s,arm,leg} of paws){
+      arm.position.z=.02;
+      arm.rotation.set(-.12-.83*step*s-.26*air,0,s*(.16+1.32*(1-settle)+.12*air+.04*walk));
+      const angle=.54+.68*step*s-.78*air-.1*skid;
+      leg.rotation.set(angle,0,s*(.09+.43*air+.26*skid));
+      // Plant the supporting paw and lift the opposite one on each stride.
+      const lift=.063*walk*Math.max(0,-s*Math.cos(phase));
+      const offset=.069*Math.cos(angle)+.065*Math.sin(angle)-.094;
+      leg.position.y=-.118+settle*(offset+lift-.023*stomp);
+    }
+    toy.shadow.visible=true;
+    const height=clamp((y-floorY)/.84,0,1);
+    toy.shadow.position.set(x,.008,z+.034);
+    toy.shadow.scale.set(size*(.54+.28*height),size*(.34+.27*height),1);
+    toy.shadow.material.opacity=.43-.31*height;
+    base.visible=true;
+  }
+  function emptyHug(v,torso,bw){
+    const u=age-SNAP,pop=beat(-.062,.081,.115,.34,u),close=ramp(.115,.36,u),
+      pause=ramp(1.05,1.42,u),loosen=ramp(.02,.82,age-exitTime);
+    const w=1-loosen;
+    if(w<.001)return;
+    for(const a of v.armRig){
+      const s=a.s;
+      const side=.156+.079*(bw-.72);
+      const aim=torso.clone().add(gripOffset);
+      aim.x+=s*(side+.18*pop-.055*close+.066*pause)-.05*close;
+      aim.y+=-.078+s*.028+.023*pop+.03*close-.064*pause;
+      aim.z+=.105-.056*pop-.045*close+.043*pause;
+      window.__NG2.mealArm(v,a,aim,w,V3(s*.44,0,1));
+      const y=V3(s,-.20-.33*pop,-.36).normalize(),z=V3(0,0,1).projectOnPlane(y).normalize();
+      const palm=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z),y,z));
+      palm.multiply(new T.Quaternion().setFromAxisAngle(V3(0,1,0),s*(.8*pause+.39*pop)));
+      const wrist=a.sh.quaternion.clone().multiply(a.el.quaternion).invert().multiply(palm);
+      a.hand.quaternion.slerp(wrist,w);
+    }
+    v.root.updateMatrixWorld(true);
+  }
+  function active(v){return !!owner && owner===v && G.mode==='care'&& G.care==='teddy'&&!G.editing&&!G.ngIntro;}
+  function resetArms(v){
+    for(const rec of v?._bodyCloth?.arms||[]){
+      rec.a.el.position.y=rec.a.hand.position.y=-.2;
+      if(rec.upper){rec.upper.position.y=-.1;rec.upper.scale.y=1;}
+      if(rec.fore){rec.fore.position.y=-.085;rec.fore.scale.y=1;}
+      if(rec.cuff)rec.cuff.position.y=-.17;
+    }
+  }
+  function stop(){
+    if(!owner)return;
+    if(G.hug)endHug();
+    const v=owner;owner=null;toy.base.visible=false;thought.hidden=true;thoughtLevel=0;
+    clearRun();resetArms(v);SFX.rubStop();
+    if(v===G.v){v.mouthDrawShape=null;v.blink=1.8;v._mutterLeft=5;}
+    if(G.care==='teddy'){G.care='hand';syncCareSelection();setHint();}
+  }
+  function toggle(){
+    const v=G.v;
+    if(!v||G.mode!=='care'||G.editing||G.ngIntro||!['stand','hug'].includes(v.state))return;
+    SFX.unlock();
+    if(G.hug)endHug();
+    if(owner){
+      if(depart>=0)return;
+      depart=0;leaveFrom=age;G.lastAct=G.time;return;
+    }
+    cancelPointer();stopSocial();clearAttacks();window.__NG2.clearDialogue();
+    if(!toy)toy=makeToy();setEyes(PREF.teddyWhites);clearRun();
+    owner=v; G.lastSay=G.lastAct=G.time;G.care='teddy';v.careAge=0;
+    age=hold=grip=tuck=relief=press=thoughtLevel=0;
+    extra=-10;pressed=given=false;depart=-1;toy.base.visible=false;
+    readyThought();
+    syncCareSelection();setHint();
+  }
+  function tick(v,dt){
+    if(!owner)return;
+    if(!active(v)||!['stand','hug'].includes(v.state)){stop();return;}
+    age+=dt;
+    if(depart>=0){depart+=dt;if(depart>.86){stop();return;}}
+    const t=depart<0?age:Math.min(leaveFrom,1.74)*(1-depart/.86);
+    G.lastAct=G.time;
+    if(!given&&t>=1.24){
+      given=true;comfort(.15,null);window.__SC_RECORD?.add('care');
+      SFX.rubStart();SFX.rubStroke(49,0);
+    }
+    cue(age-dt);if(!owner)return;
+    if(G.hug&&!pressed&&depart<0)extra=age;
+    pressed=G.hug;
+    hold=ramp(.03,.91,t);grip=ramp(.14,.88,t);tuck=ramp(.81,1.66,t);
+    press=damp(press,G.hug&&depart<0?1:0,G.hug?6:9,dt);
+    relief=ramp(.92,1.58,t);
+    if(!shown && depart<0 && age>=thoughtStart){
+      shown=true;
+      lastThought=remaining.shift();
+    }
+    thoughtLevel=shown?beat(thoughtStart,thoughtStart+.25,5.26,5.56,age)*tuck:0;
+  }
+  function face(f){
+    const lean=tuck*(.31+.043*Math.sin(age*2.2)+press*.058);
+    const rub=Math.sin((age-1.55)*6.1)*beat(1.4,1.8,2.65,3.33,age)
+          +Math.sin((age-extra)*7.4)*beat(.12,.3,1.3,1.7,age-extra)*press;
+    Object.assign(f,{x:lerp(f.x,.37-.175*tuck+.04*rub,hold),y:lerp(f.y,-.095*tuck+.119*rub,hold),
+      z:-lean+.035*rub,px:0,py:-.02*hold,open:lerp(f.open,0,relief),brow:0,
+      mouth:.013,smile:lerp(-.35,1.05+.42*press,relief),relief});
+    if(launched)lookAway(f);
+  }
+  function pose(v){
+    const {base,head,body,paws,eyes}=toy,t=age,q=press*tuck;
+    const torso=v.torso.getWorldPosition(V3()),bw=v.look.bodyW,bh=v.look.bodyH;
+    const side=Math.sin(t*2.2)*.008,depth=.158+.2*bw;
+    const size=clamp(.73+.34*bw,.84,1.06)*Math.min(1.005,.5+.5*bh);
+    if(launched){
+      freeBear(v,base,head,body,paws,eyes,size);
+      emptyHug(v,torso,bw);return;
+    }
+    const wind=beat(5.61,5.79,5.82,SNAP,t)*tuck,resolve=ramp(5.45,5.77,t)*tuck,shove=ramp(5.84,SNAP,t)*tuck;
+    const squeeze=beat(1.32,1.68,1.93,2.48,t)*.34+.09*Math.sin(t*2.8)*tuck+q*(1-resolve)+.93*wind;
+    const fall=1-hold;
+    base.visible=hold>.0001;
+    // Give the smile some space, including with short chins or a low mouth.
+    const mouth=v.mouthWorld();
+    const targetY=clamp(mouth.y-torso.y-.365*size+.002,.248*bh,.45*bh);
+    base.position.copy(torso).add(V3(-fall*.16+tuck*(.072+side),.155*bh+(targetY-.155*bh)*tuck-1.02*fall+.006*Math.sin(3*t)*tuck+.011*q,depth+.28*fall-.026*tuck-.014*q+.043*Math.max(0,v.look.headH-1)*tuck));
+    base.rotation.set(-.13*fall+.018*tuck,-.15*fall-.075*tuck,-.31*fall-.147*tuck+.026*Math.sin(t*2));
+    base.position.y+=-.048*wind+.045*shove;
+    base.position.x+=.025*wind-.02*shove;
+    base.position.z+=.041*shove;
+    base.rotation.z+=.14*resolve;
+    launchPose.copy(base.position);
+    gripOffset.copy(base.position).sub(torso);
+    base.scale.setScalar(size);
+    head.position.set(.006*tuck,.19-.018*squeeze,.014);
+    head.scale.set(1+.044*squeeze,1-.08*squeeze,1-.054*squeeze);
+    head.rotation.z=.115*tuck+.028*Math.sin(t*2.4)*tuck-.104*resolve;
+    head.rotation.y=.033*tuck;
+    head.rotation.x=.075*wind;
+    body.scale.set(1-.107*squeeze,1-.095*squeeze,1-.088*squeeze);
+    for(const a of eyes){
+      const s=a.s;
+      a.earRoot.rotation.z=-s*(.24+.27*squeeze);
+      a.earRoot.position.y=.098-.009*squeeze;
+    }
+    for(const {s,arm,leg} of paws){
+      arm.rotation.set(-.39-.37*tuck,0,s*(.23+.77*fall+.018*Math.sin(2*t+s)));
+      arm.position.z=.044+.034*tuck;
+      arm.rotation.z=lerp(arm.rotation.z,s*(.28+.10*wind+1.35*shove),resolve);
+      arm.rotation.x=lerp(arm.rotation.x,-.44+.30*shove,resolve);
+      arm.position.y=.064-.042*wind;
+      leg.rotation.x=-.17+.18*fall+Math.sin(3.3*t+s)*(.023+.15*fall);
+      leg.rotation.z=s*(.26+.14*squeeze);
+    }
+    base.updateMatrixWorld(true);
+    for(const a of v.armRig){
+      const s=a.s;
+      const contact=base.localToWorld(V3(s*(.154+.079*(bw-.72)-.011*q),-.078+s*.028+.011*q,.111-.01*q));
+      contact.z-=.16*fall;
+      contact.x+=s*.078*shove;
+      contact.y-=.027*wind;
+      window.__NG2.mealArm(v,a,contact,grip,V3(s*.55,0,1));
+      const y=V3(s,-.21,-.40).normalize(),z=V3(0,0,1).projectOnPlane(y).normalize(),x=y.clone().cross(z);
+      const hand=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z));
+      const wrist=a.sh.quaternion.clone().multiply(a.el.quaternion).invert().multiply(hand);
+      a.hand.quaternion.slerp(wrist,grip);
+    }
+    v.root.updateMatrixWorld(true);
+  }
+  function frameCamera(v,want){
+    const head=v.headMesh.getWorldPosition(V3()),torso=v.torso.getWorldPosition(V3()),H=innerHeight,W=innerWidth;
+    const high=head.y+.34*v.look.headH+.115,low=torso.y-.075;
+    const top=$('#settingsBtn').getBoundingClientRect().bottom+8,bottom=H-$('.dock').getBoundingClientRect().top+14;
+    const view=Math.max((high-low)*H/Math.max(H-top-bottom,120),(1.09+.59*Math.max(0,v.look.headW-1)+.14*Math.max(0,v.look.headH-1))*H/W);
+    // Stop the extra push-in only when a wide bob needs that space.
+    const cone=2*Math.tan(camera.fov*Math.PI/360);
+    const width=fittedBobWidth(v,true);
+    const framed=Math.max(view-.13*press*cone,width*H/W);
+    const distance=framed/cone+torso.z+.255;
+    const aim=(high+low)/2+(top-bottom)*Math.max(view,framed)/(2*H);
+    want.set(clamp(head.x-.115,0,.11),aim-G.camTarget.y,distance-G.camDist);
+    const wide=depart<0?ramp(5.38,6.15,age):0;
+    if(wide){
+      const upper=1.06*v.look.bodyH+v.headStandY()+.34*v.look.headH+.106;
+      const lower=-.139,span=Math.max((upper-lower)*H/Math.max(100,H-top-bottom),Math.max(1.34,fittedBobWidth(v))*H/W);
+      const far=span/(2*Math.tan(camera.fov*Math.PI/360))+.21;
+      const center=(upper+lower)/2+(top-bottom)*span/(2*H);
+      want.lerp(V3(0,center-G.camTarget.y,far-G.camDist),wide);
+      if(Number.isFinite(exitTime))want.multiplyScalar(1-ramp(.11,.85,age-exitTime));
+    }
+  }
+  function placeBubble(){
+    if(!active(G.v)||thoughtLevel<=.001){if(!thought.hidden)thought.hidden=true;return;}
+    if(thought.hidden)thought.hidden=false;
+    const [x,y]=toScreen(toy.head.localToWorld(V3(-.16,.032,.057)));
+    const w=thought.offsetWidth,h=thought.offsetHeight;
+    const span=w+(innerWidth<=420?25:31);
+    const scale=clamp((x-6)/span,.69,1)*(.84+.16*thoughtLevel);
+    const left=clamp(x-span*scale,6,innerWidth-span*scale-6);
+    const top=clamp(y-.73*h*scale,12,$('.dock').getBoundingClientRect().top-h*scale-9);
+    thought.style.transform='translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0) scale('+scale+')';
+    thought.style.opacity=thoughtLevel;
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest?.('.mode,[data-tool],[data-care],#settingsBtn,#recordBtn,#appearanceBtn');
+    if(!b)return;
+    if(b.dataset.care!=='hug'&&b.dataset.care!=='teddy'&&b.dataset.mode!=='care')stop();
+  },true);
+  return {active,toggle,tick,pose,face,frameCamera,placeBubble,setEyes,get running(){return launched;},get pullingBack(){return !!owner&&age>5.32&&depart<0;},stop};
 })();
 
 function boot() {

@@ -1,5 +1,18 @@
 // Columns: English, Japanese, Simplified and Traditional Chinese. Korean source strings are also used in saved games.
 const gameMessages = {
+  "곰인형 흰자 보이기": ["Show Teddy’s eye whites","クマさんの白目を表示","显示小熊的眼白","顯示小熊的眼白"],
+  "곰인형": ["Teddy","クマさん","小熊","小熊"],
+  "날 좀 놔줘…": ["Just let go…","もう離してよ…","放开我吧……","放開我啦……"],
+  "이런 걸로\n위안을 받다니\n한심…": ["This makes you\nfeel better?\nPathetic…","こんなんで\n癒やされるとか\n情けな…","这就被治愈了？\n真没出息……","這樣就被療癒了？\n真沒出息……"],
+  "혼자서 할 줄\n아는 게 없나?": ["Can’t you do\nanything\non your own?","一人じゃ何も\nできないわけ？","一个人就\n什么都不会了？","一個人就\n什麼都不會喔？"],
+  "같이 안기": ["Hug both","一緒にハグ","一起抱","一起抱"],
+  "곰인형 다시 톡": ["Tap Teddy again","クマさんをもう一度タップ","再点小熊","再點小熊"],
+  "돌려받기": ["Take back","受け取る","拿回来","拿回來"],
+  "가운데 가르마 단발": ["Center-parted bobs","センター分けのボブ","中分短发","中分短髮"],
+  "둥근 단발": ["Rounded bob","丸みボブ","内扣短发","內彎短髮"],
+  "뻗침 단발": ["Flipped bob","外ハネボブ","外翘短发","外翹短髮"],
+  "레이어드 단발": ["Layered bob","レイヤーボブ","层次短发","層次短髮"],
+  "다른 머리 모양": ["More hairstyles","ほかの髪型","其他发型","其他髮型"],
   "나 기르기": ["Raising Myself","自分を育てる","养一个自己","養一個自己"],
   "캐릭터가 서 있는 화면. 누르거나 쓸어서 때리고, 달래기 모드에서는 쓰다듬습니다.": ["Your character is standing here. Tap or swipe to strike, or stroke them in “Cheer me up” mode.","キャラクターをタップ・スワイプすると叩けます。「自分を治す」ではなでられます。","角色站在这里。轻点或滑动可击打，切换到“照顾自己”可抚摸。","角色站在這裡。輕點或滑動可擊打，切換到「照顧自己」可撫摸。"],
   "나를 떠올리기": ["Picture myself","自分を思い浮かべる","想象自己的模样","想像自己的模樣"],
