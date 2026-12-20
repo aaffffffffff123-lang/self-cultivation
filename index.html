@@ -13090,7 +13090,7 @@ function ngPoseHug(v,dt){
 
 
   const hitOrder=['hand','rope','brick','hammer','pan','bat','chair','tissue','toy'];
-  const careOrder=['hand','hug','teddy','nap','bandage','love','thumb','clap','five','comfort'];
+  const careOrder=['hand','hug','teddy','nap','love','thumb','clap','five','bandage','comfort'];
   for(const k of hitOrder){const b=$(`[data-tool="${k}"]`);if(b)$('#hitTools').append(b);}
   for(const k of careOrder){const b=$(`[data-care="${k}"]`);if(b)$('#careTools .care-strip').append(b);}
   const frames=[];
