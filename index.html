@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <style>html{touch-action:manipulation;touch-action:pan-x pan-y}</style>
@@ -28,7 +29,7 @@ if (!window.CSS || !CSS.supports || !CSS.supports('touch-action', 'pan-x pan-y')
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="나 기르기">
 <meta name="twitter:image" content="https://aaffffffffff123-lang.github.io/self-cultivation/preview.png?v=1">
-<meta name="game-build" content="nagireugi-rest-20261220">
+<meta name="game-build" content="nagireugi-hug-20261220">
 <meta name="game-fix" content="NG3_20260919">
 <meta name="referrer" content="no-referrer">
 <!-- Based on eed8691 / blob 2a5cfb8; existing gameplay patches retained. -->
@@ -3031,6 +3032,19 @@ ntag.renderOrder = 2;
       this.earMats.push(inner.material); inner.position.set(0, 0, 0.04); inner.scale.set(0.7, 0.9, 0.5);
       this.ears.push({mesh:ear,inner,s});
     }
+    // Turn the last row inward to close the gap between a raised cap and the eye.
+    // The lip shares the lid mesh, so it needs no extra draw call.
+    function lidCap(radius){
+      const segments=20,rows=10;
+      const geo=new THREE.SphereGeometry(radius,segments,rows+1,0,Math.PI*2,0,Math.PI/2*(rows+1)/rows);
+      const {position,normal}=geo.attributes;
+      for(let i=position.count-segments-1;i<position.count;i++){
+        const edge=i-segments-1;
+        position.setXYZ(i,position.getX(edge)*.6,0,position.getZ(edge)*.6);
+        normal.setXYZ(i,0,-1,0);
+      }
+      return geo;
+    }
     // 눈
     this.eyes = [];
     for (const s of [-1, 1]) {
@@ -3041,8 +3055,8 @@ ntag.renderOrder = 2;
       const pupil = mesh(new THREE.SphereGeometry(0.031, 16, 10), mat('#1b1b25', { roughness: 0.15 }), pupilG, false); pupil.scale.z = 0.35; pupil.position.z = 0.03;
       const shine = mesh(new THREE.SphereGeometry(0.009, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), pupilG, false); shine.position.set(0.012, 0.012, 0.042);
       const lidMat = mat(L.skin, { roughness: 0.5 });
-      const lidU = mesh(new THREE.SphereGeometry(0.07, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidMat, g, false); lidU.scale.set(1, 1.08, 0.6);
-      const lidL = mesh(new THREE.SphereGeometry(0.068, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidMat, g, false); lidL.scale.set(1, 1.08, 0.58); lidL.rotation.z = Math.PI;
+      const lidU = mesh(lidCap(0.07), lidMat, g, false); lidU.scale.set(1, 1.08, 0.6);
+      const lidL = mesh(lidCap(0.068), lidMat, g, false); lidL.scale.set(1, 1.08, 0.58); lidL.rotation.z = Math.PI;
       const brow = new THREE.Group(); H.add(brow);
       const browM = mesh(capsuleGeo(0.013 * L.brow, 0.075), mat(L.hair, { roughness: 0.8 }), brow, false); browM.rotation.z = Math.PI / 2; browM.scale.z = 0.6;
       brow.userData.inner = browM;
@@ -6229,14 +6243,28 @@ function nextCareLine(group,opening=false){
 
 
 const CareVoice=(()=>{
-  let speech=null,utterance=null,voices=[],serial=0,watch=0;
+  let speech=null,utterance=null,voices=[],serial=0,watch=0,pending=null;
   try{speech=window.speechSynthesis||null;}catch(e){}
   function refresh(){try{voices=speech?GameLocale.voices(speech.getVoices()):[];}catch(e){voices=[];}}
-  if(speech){refresh();speech.addEventListener?.('voiceschanged',()=>{refresh();});}
-  function stop(){serial++;clearTimeout(watch);if(utterance&&speech)try{speech.cancel();}catch(e){}utterance=null;}
-  function say(text){
+  function stop(){
+    serial++;clearTimeout(watch);pending=null;
+    if(utterance&&speech)try{speech.cancel();}catch(e){}
+    utterance=null;
+  }
+  function retry(){
+    refresh();
+    if(pending&&voices.length)say(pending);
+  }
+  if(speech){refresh();speech.addEventListener?.('voiceschanged',retry);}
+  function say(text,waitForVoice=false){
     stop();if(!PREF.sound||!PREF.careVoice||!speech||typeof SpeechSynthesisUtterance==='undefined')return false;
-    refresh();if(!voices.length)return false; // Never substitute an English voice for Korean.
+    refresh();
+    if(!voices.length){
+      if(!waitForVoice)return false;
+      // Android can deliver the voice list after the first tap. Never substitute another language.
+      pending=text;watch=setTimeout(()=>{retry();pending=null;},900);
+      return true;
+    }
     const id=serial;try{
       const u=utterance=new SpeechSynthesisUtterance(GameLocale.translate(text));u.lang=GameLocale.speechTag;u.voice=voices.find(v=>v.localService)||voices[0];u.rate=.83;u.pitch=1;u.volume=.68;
       u.onend=u.onerror=()=>{if(id===serial){clearTimeout(watch);utterance=null;}};
@@ -6244,7 +6272,7 @@ const CareVoice=(()=>{
     }catch(e){utterance=null;return false;}
   }
   window.addEventListener('game-language',stop);
-  return {say,stop,isSpeaking:()=>!!utterance,available:()=>{refresh();return voices.length>0;}};
+  return {say,stop,isSpeaking:()=>!!utterance||!!pending,available:()=>{refresh();return voices.length>0;}};
 })();
 function careSay(group='comfort',force=false){
   if(window.__teddy?.active(G.v)||window.__napActive?.(G.v))return;
@@ -6261,7 +6289,7 @@ function careSay(group='comfort',force=false){
   }
   rememberDialogue('player',text);G.careLastVoice=G.time;G.lastCareLine={text,t:G.time};G.careCaptionUntil=G.time+Math.max(3.8,text.length*.16+1);
   const box=$('#careCaption');box.hidden=false;GameLocale.text($('#careCaptionText'), text);window.__SC_ROOM_UI_V1?.hideHelp();
-  CareVoice.say(text);G.lastAct=G.time;G.lastSay=G.time;
+  CareVoice.say(text,group==='hug');G.lastAct=G.time;G.lastSay=G.time;
   // The character does not lip-sync the player's words; it answers afterwards in its own bubble.
   G.v.mouth.talk=0;
   if(group!=='five')queueCareReply(group);
@@ -6421,8 +6449,11 @@ function updateSocial(dt){
   if(!['stand','hug'].includes(v.state)){if(G.social)stopSocial();return;}
   v.careAge=(v.careAge||0)+dt;v.careBlink=Math.max(0,(v.careBlink||0)-dt);
   updateCareReply(dt);
-  if(G.time>G.careCaptionUntil)$('#careCaption').hidden=true;
-  if(G.hug){G.lastAct=G.time;G.lastSay=G.time;if(G.time-(G.careLastVoice??0)>6.5)careSay('hug');}
+  if(G.time>G.careCaptionUntil && !(G.react?.group==='hug'&&CareVoice.isSpeaking()))$('#careCaption').hidden=true;
+  if(G.hug){
+    G.lastAct=G.time;G.lastSay=G.time;
+    if(hugComplete && G.time-(G.careLastVoice??0)>6.5 && !hugLineActive())careSay('hug');
+  }
   const a=G.social;if(!a)return;a.t+=dt;G.lastAct=G.time;G.lastSay=G.time;
   if(a.releaseAt&&a.t>=a.releaseAt){ActionGate.leave('gesture');a.releaseAt=0;}
   if(a.kind==='clap'){
@@ -6694,18 +6725,33 @@ function finishScreenHug(e){
 }
 for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,finishScreenHug);
 canvas.addEventListener('contextmenu',e=>{if(G.mode==='care'&&G.care==='hug')e.preventDefault()});
+let hugComplete=false;
+function hugLineActive(){
+  const r=G.react;
+  return r?.group==='hug' && r.v===G.v && (!r.fired || CareVoice.isSpeaking() ||
+    r.v.mouth.talk>0 || (BUB.reply===r && BUB.shown && performance.now()<BUB.until));
+}
 function startHug(){
   if(G.care!=='hug'||window.__teddy?.active(G.v))return;
   const v=G.v;if(!v||v.state!=='stand'||G.hug||G.mode!=='care'||G.editing)return;
-  cancelPointer();stopSocial();clearAttacks();G.hug=true;v.state='hug';v.stateT=0;v.careAge=0;G.lastAct=G.time;
-  G.careAnim=null;v.mouth.talk=0;
-  SFX.hugStart();RIG.open.forEach(h=>h.visible=true);careSay('hug',true);
+  cancelPointer();
+  // Re-gripping can restart the pose, but must not interrupt either half of the exchange.
+  if(hugLineActive())G.social=null;
+  else {stopSocial();v.mouth.talk=0;}
+  clearAttacks();hugComplete=false;G.hug=true;v.state='hug';v.stateT=0;v.careAge=0;G.lastAct=G.time;
+  G.careAnim=null;
+  SFX.hugStart();RIG.open.forEach(h=>h.visible=true);
   $('[data-care=hug]').classList.add('on');
 }
 function endHug(){
-  if(!G.hug)return;G.hug=false;SFX.hugStop();CareVoice.stop();RIG.open.forEach(h=>h.visible=false);
-  if(G.v&&G.v.state==='hug'){G.v.state='stand';G.v.stateT=0;
-    if(G.mode==='care'&&!G.editing&&!window.__teddy?.active(G.v)){G.social={kind:'hugRelease',t:0};queueCareReply('release');}}
+  if(!G.hug)return;
+  G.hug=false;SFX.hugStop();RIG.open.forEach(h=>h.visible=false);
+  if(G.v&&G.v.state==='hug'){
+    G.v.state='stand';G.v.stateT=0;
+    // Release only the arms. careSay already queued the matching reply.
+    if(hugComplete&&G.mode==='care'&&!G.editing&&!window.__teddy?.active(G.v))G.social={kind:'hugRelease',t:0};
+  }
+  hugComplete=false;
   hugPointer=null;syncCareSelection();
 }
 
@@ -6928,6 +6974,7 @@ $$('[data-care]').forEach(b => {
   if(['love','thumb','clap','five'].includes(k)){b.addEventListener('click',()=>{SFX.unlock();startSocial(k);});return;}
   b.addEventListener('click', () => {
     SFX.unlock();
+    if(k==='hug'&&G.care==='hug'&&(G.hug||hugLineActive()))return;
     if(G.hug)endHug();stopSocial();
     G.care = k;
     syncCareSelection();
@@ -12936,6 +12983,11 @@ function ngPoseHug(v,dt){
       m.scale.set(r,Math.max(.001,d.length()),r);
     }
   }
+  // Use the palms' actual animation progress, including slowed or skipped frames.
+  if(u>=1&&!hugComplete){
+    hugComplete=true;
+    if(!hugLineActive())careSay('hug',true);
+  }
 }
 
 /* NG3 — name-first intro, food selection/impact, bounded stains and pressure-water effects.
@@ -13871,24 +13923,25 @@ function ngPoseHug(v,dt){
   function restLids(e){
     const u=e.lidU,l=e.lidL,open=clamp((1.62-u.rotation.x)/2.87,0,1);
     const flex=e.white.scale.z>.551||e.pupilG.position.z>.001;
-    const shut=!flex&&open<.55;
-    const k=shut?clamp((.55-open)/.48,0,1):0;
-    // Both inner layers disappear together, including the iris reflection.
-    const closed=shut&&open<=.355;
+    const closed=!flex&&open<=.355;
     e.white.material.visible=e.pupilG.visible=!closed;
     e.fold.visible=closed;
-    if(shut){
-      const eased=k*k*(3-2*k),r=u.scale.x;
-      const h=lerp(1.08,.91,eased)*r,d=lerp(u.scale.z,.495*r,eased);
+    u.matrixAutoUpdate=l.matrixAutoUpdate=flex;
+    if(flex)return; // The elastic mode stretches the eye separately.
+
+    // Rotating a flattened lid pushes its top through the white of the eye.
+    // Rotate the round caps first, then shape both on the eye's fixed axes.
+    const k=clamp((.55-open)/(.55-.355),0,1),seal=k*k*(3-2*k);
+    const t=clamp((.355-open)/(.355-.07),0,1),rest=t*t*(3-2*t);
+    const r=u.scale.x,h=lerp(u.scale.y,.91*r,rest),d=lerp(u.scale.z,.495*r,rest);
+    const a=open>=.55?u.rotation.x:lerp(.0415,.268,seal);
+    const b=open>=.55?l.rotation.x:lerp(.5846,.242,seal);
+    const x2=lerp(l.scale.x,r*1.016,seal),y2=lerp(l.scale.y,h*1.016,seal),z2=lerp(l.scale.z,d*1.016,seal);
+    u.matrix.makeScale(r,h,d).multiply(capRotation.makeRotationX(a));
+    l.matrix.makeScale(x2,y2,z2).multiply(capRotation.makeRotationX(b)).multiply(capRotation.makeRotationZ(Math.PI));
+    if(closed){
       e.fold.scale.set(r,r,r);
       e.fold.position.z=.07*(d-.495*r);
-      const a=lerp(.0415,.268,eased),b=lerp(.5846,.242,eased);
-      // Rotate each spherical cap before applying the shape of the eye.
-      u.matrixAutoUpdate=l.matrixAutoUpdate=false;
-      u.matrix.makeScale(r,h,d).multiply(capRotation.makeRotationX(a));
-      l.matrix.makeScale(r*1.016,h*1.016,d*1.016).multiply(capRotation.makeRotationX(b)).multiply(capRotation.makeRotationZ(Math.PI));
-    }else{
-      u.matrixAutoUpdate=l.matrixAutoUpdate=true;
     }
   }
 
