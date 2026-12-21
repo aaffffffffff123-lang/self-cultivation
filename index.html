@@ -471,6 +471,28 @@ body.look-editing>.top,body.look-editing>.dock,body.look-editing>#bubble,body.lo
 .care-strip .tool.hold{touch-action:none}
 body.look-editing .care-caption{visibility:hidden}
 
+@supports not (inset: 0) {
+  body,
+  #world,
+  #fxLayer,
+  .modal,
+  #fallback,
+  .look-preview-stage #world,
+  .look-swatch[aria-pressed=true]::after,
+  #ngIntro,
+  .mode[data-auto-ready="true"]::after {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  .look-slider-grab {
+    top: -7px; right: -6px; bottom: -7px; left: -6px;
+  }
+  .impact-charge-ready:after {
+    top: 22px; right: 0; bottom: 0; left: 0;
+  }
+  @media (max-width: 900px) and (orientation: portrait), (max-width: 600px) {
+    .look-preview-stage { top: auto; right: auto; bottom: auto; left: auto; }
+  }
+}
 </style>
 <style>
 /* 본편의 다섯 모드와 말랑이 전용 도구. */
