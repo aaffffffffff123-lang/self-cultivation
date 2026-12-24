@@ -6,6 +6,15 @@
 (function(){var k=/[?&](me|region)=/.test(location.search);
 try{k=k||/^(Asia\/Seoul|ROK)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)||/^KR/.test(localStorage.getItem('hg-country'))}catch(e){}
 document.write('<script src="/arcade/region.js"'+(k?'':' async')+'><\/script>')})();</script>
+<script>/* 시작에 필요한 파일을 하나라도 못 받으면 눌러도 반응 없는 화면에 멈춘다. 그 파일을 다시 받은 뒤 알아서 다시 연다 (세 번까지). */
+(function(){var k='reopen:'+location.pathname,on=false;
+window.reopenPage=function(src){if(on)return true;
+try{var a=(sessionStorage.getItem(k)||'0 0').split(' '),n=Date.now()-a[1]<120000?+a[0]:0;if(n>2)return false;sessionStorage.setItem(k,n+1+' '+Date.now())}catch(e){return false}
+var i=0;function go(){location.reload()}
+function get(){fetch(src,{cache:'reload'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(go,function(){++i<6?setTimeout(get,1000*i):go()})}
+setTimeout(function(){if(src&&window.fetch){get();setTimeout(go,40000)}else go()},800*(n+1));return on=true};
+addEventListener('error',function(e){var s=e.target;
+if(s&&s.tagName==='SCRIPT'&&document.readyState!=='complete'&&s.async===s.hasAttribute('async')&&(!s.src||s.src.indexOf(location.origin+'/')===0&&s.src.indexOf('/arcade/')<0)&&reopenPage(s.src))e.stopPropagation()},true)})();</script>
 <meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#8fdcc9">
@@ -16689,9 +16698,9 @@ if (document.fonts && document.fonts.ready) {
   let run=false;
   function start(){if(run)return;run=true;try{const s=document.createElement('script');s.textContent=document.getElementById('gameSource').textContent;document.body.appendChild(s);}catch(e){window.showGameError('게임을 시작하지 못했어요.',e.message);}}
   const sources=['three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js','https://unpkg.com/three@0.128.0/build/three.min.js'];
-  function load(i){if(window.THREE){start();return;}if(i>=sources.length){window.showGameError('나를 떠올리지 못했어요.','인터넷 연결이나 외부 콘텐츠 허용 상태를 확인한 뒤 다시 열어 주세요. 저장된 외모는 지워지지 않았어요.');return;}
-    const script=document.createElement('script');let settled=false;const end=()=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;if(window.THREE)start();else{script.remove();load(i+1);}};
-    script.src=sources[i];script.crossOrigin='anonymous';script.onload=end;script.onerror=end;const timer=setTimeout(end,4500);document.head.appendChild(script);
+  function load(i){if(window.THREE){start();return;}if(i>=sources.length){if(reopenPage())return;window.showGameError('나를 떠올리지 못했어요.','인터넷 연결이나 외부 콘텐츠 허용 상태를 확인한 뒤 다시 열어 주세요. 저장된 외모는 지워지지 않았어요.');return;}
+    const script=document.createElement('script');let settled=false;const end=()=>{if(settled)return;settled=true;clearTimeout(timer);script.onerror=null;script.onload=()=>{if(window.THREE)start();};if(window.THREE)start();else load(i+1);};
+    script.src=sources[i];script.crossOrigin='anonymous';script.onload=end;script.onerror=end;const timer=setTimeout(end,i?4500:40000);document.head.appendChild(script);
   }
   load(0);
 })();
