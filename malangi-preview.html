@@ -16688,7 +16688,7 @@ if (document.fonts && document.fonts.ready) {
 (function(){
   let run=false;
   function start(){if(run)return;run=true;try{const s=document.createElement('script');s.textContent=document.getElementById('gameSource').textContent;document.body.appendChild(s);}catch(e){window.showGameError('게임을 시작하지 못했어요.',e.message);}}
-  const sources=['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js','https://unpkg.com/three@0.128.0/build/three.min.js'];
+  const sources=['three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js','https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js','https://unpkg.com/three@0.128.0/build/three.min.js'];
   function load(i){if(window.THREE){start();return;}if(i>=sources.length){window.showGameError('나를 떠올리지 못했어요.','인터넷 연결이나 외부 콘텐츠 허용 상태를 확인한 뒤 다시 열어 주세요. 저장된 외모는 지워지지 않았어요.');return;}
     const script=document.createElement('script');let settled=false;const end=()=>{if(settled)return;settled=true;clearTimeout(timer);script.onload=script.onerror=null;if(window.THREE)start();else{script.remove();load(i+1);}};
     script.src=sources[i];script.crossOrigin='anonymous';script.onload=end;script.onerror=end;const timer=setTimeout(end,4500);document.head.appendChild(script);
