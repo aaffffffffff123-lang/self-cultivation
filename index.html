@@ -1485,19 +1485,39 @@ const SFX = (() => {
     noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    setTimeout(() => readyTool('hand'), 400);
   }
   function unlock() { try { init(); if(ctx&&(ctx.state==='suspended'||ctx.state==='interrupted')){const p=ctx.resume();if(p&&p.catch)p.catch(()=>{});} } catch(e){console.warn('Audio unavailable:',e.message);} }
   function setOn(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.9 : 0, ctx.currentTime, 0.03); }
 
   // 출력: 패닝 + 리버브 센드
+  // 여러 갈래가 모이는 출력은 소리가 다 끝난 뒤에도 브라우저가 계속 계산한다. 때릴수록 쌓여서 폰에서 소리가 끊겼다.
+  // 그래서 이 출력으로 들어온 소리가 전부 끝나면(hold가 적어 둔 시각) 연결을 뗀다.
+  const outs = new Set();
+  let sweeping = 0, take = null;   // take: 미리 녹음하는 동안 소리를 받는 곳 (아래 '미리 녹음')
   function out(pan = 0, wet = 0.25, isVoice = false) {
+    if (take) return take.out(pan, wet, isVoice);
     const g = ctx.createGain(),trim=ctx.createGain();
     trim.gain.value=effectTrim;g.connect(trim);
     let node = trim;
     if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); node.connect(p); node = p; }
     node.connect(isVoice ? voiceBus : bus);
-    if (wet > 0) { const s = ctx.createGain(); s.gain.value = wet; node.connect(s); s.connect(verb); }
+    const tail = [node];
+    if (wet > 0) { const s = ctx.createGain(); s.gain.value = wet; node.connect(s); s.connect(verb); tail.push(s); }
+    g._out = letGoLater({ end: 0, keep: false, tail });
     return g;
+  }
+  // dest로 들어가는 소리가 end에 끝난다고 적어 둔다.
+  function hold(dest, end) { const o = dest._out; if (o && end > o.end) o.end = end; }
+  function letGoLater(o) { outs.add(o); if (!sweeping) sweeping = setTimeout(sweep, 600); return o; }
+  function sweep() {
+    sweeping = 0;
+    const t = ctx.currentTime;
+    for (const o of outs) {
+      if (o.keep || !o.end) outs.delete(o);   // 돌려 쓰는 출력과 이어지는 소리는 건드리지 않는다
+      else if (t > o.end + .1) { outs.delete(o); for (const n of o.tail) n.disconnect(); }
+    }
+    if (outs.size) sweeping = setTimeout(sweep, 600);
   }
   function env(g, t, peak, a, d, curve = 'exp') {
     g.gain.setValueAtTime(0.0001, t);
@@ -1516,6 +1536,7 @@ const SFX = (() => {
     env(g, t, peak, a, dur);
     o.connect(g); g.connect(dest);
     o.start(t); o.stop(t + a + dur + 0.05);
+    hold(dest, t + a + dur + 0.05);
     return o;
   }
   function burst(dest, t, { dur = 0.1, peak = 0.5, a = 0.001, type = 'bandpass', f = 1000, f1 = null, q = 1, rate = 1 }) {
@@ -1526,6 +1547,7 @@ const SFX = (() => {
     env(g, t, peak, a, dur);
     s.connect(fl); fl.connect(g); g.connect(dest);
     s.start(t, Math.random() * 1.5); s.stop(t + a + dur + 0.05);
+    hold(dest, t + a + dur + 0.05);
   }
   function clicks(dest, t, n, span, f, peak) {
     for (let i = 0; i < n; i++) burst(dest, t + Math.random() * span, { dur: R(0.004, 0.012), peak: peak * R(0.4, 1), type: 'bandpass', f: f * R(0.7, 1.4), q: 3 });
@@ -1556,6 +1578,7 @@ const SFX = (() => {
     src.connect(mix); sub.connect(sg); sg.connect(g);
     g.connect(o);
     [src, sub, vib].forEach(n => { n.start(t); n.stop(t + dur + 0.05); });
+    hold(o, t + dur + 0.05);
   }
 
   const S = {};
@@ -1705,8 +1728,8 @@ const SFX = (() => {
       const d=ctx.createDelay(.25),g=ctx.createGain();d.delayTime.value=time;g.gain.value=amp;
       filter.connect(d);d.connect(g);g.connect(gate);
     }
-    gate.connect(out(-.048,.235,true));
-    source.start(ctx.currentTime+.135);
+    const o=out(-.048,.235,true);gate.connect(o);
+    source.start(ctx.currentTime+.135);hold(o,ctx.currentTime+.135+buffer.duration+.4);
     bearBus={source,gate};
   };
   window.addEventListener('blur',S.bearQuiet);
@@ -1738,12 +1761,13 @@ const SFX = (() => {
   S.bedSilence=()=>{
     S.alarmStop();
     if(!bedOutput)return;
-    bedOutput.gain.setTargetAtTime(0,ctx.currentTime,.007);bedOutput=null;
+    bedOutput.gain.setTargetAtTime(0,ctx.currentTime,.007);
+    letGoLater(Object.assign(bedOutput._out,{keep:false,end:ctx.currentTime+.1}));bedOutput=null;
   };
   S.bed=kind=>{
     if(!ctx||!on||ctx.state!=='running')return;
     prepareBell();
-    const t=ctx.currentTime,o=bedOutput||(bedOutput=out(.06,.064));
+    const t=ctx.currentTime,o=bedOutput||(bedOutput=out(.06,.064));o._out.keep=true;
     if(kind==='bounce'){
       tone(o,t,{f0:258,f1:77,peak:.2,dur:.29});tone(o,t+.07,{f0:98,f1:169,peak:.068,dur:.22});
       burst(o,t,{peak:.35,dur:.31,f:614,f1:141});
@@ -1775,10 +1799,11 @@ const SFX = (() => {
       t += d + R(0.012, 0.03);
     }
   };
-  S.yelp = ({ pitch = 170, power = 1, pan = 0 } = {}) => {
+  const YELPS = [[730, 1090], [570, 840], [530, 1840]];
+  S.yelp = ({ pitch = 170, power = 1, pan = 0, k = R(1.5, 1.9), vowel = YELPS[(Math.random() * 3) | 0] } = {}) => {
     if (!ctx) return;
     const t = ctx.currentTime + 0.02;
-    voice(t, { pitch: pitch * R(1.5, 1.9), dur: 0.12 + power * 0.1, peak: 0.24 + power * 0.08, vowel: [[730, 1090], [570, 840], [530, 1840]][(Math.random() * 3) | 0], bend: -0.35, pan, rough: 0.35 });
+    voice(t, { pitch: pitch * k, dur: 0.12 + power * 0.1, peak: 0.24 + power * 0.08, vowel, bend: -0.35, pan, rough: 0.35 });
   };
   S.scream = ({ pitch = 170, pan = 0 } = {}) => {
     if (!ctx) return;
@@ -1930,6 +1955,7 @@ const SFX = (() => {
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = .5;
     s.connect(f); f.connect(lp); lp.connect(g); g.connect(o);
     s.start(t, Math.random()); s.stop(t + dur + 0.05); am.start(t); am.stop(t + dur + 0.05);
+    hold(o, t + dur + 0.05);
   };
   S.honk = (pan = 0) => {
     if (!ctx) return;
@@ -1939,6 +1965,7 @@ const SFX = (() => {
     bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 3;
     env(g, t, 0.5, 0.01, 0.3, 'lin');
     osc.connect(bp); bp.connect(g); g.connect(o); osc.start(t); osc.stop(t + 0.36);
+    hold(o, t + 0.36);
   };
   S.creak = (pan = 0) => {
     if (!ctx) return;
@@ -1955,6 +1982,7 @@ const SFX = (() => {
     lfo.connect(lg); lg.connect(osc.frequency);
     env(g, t, 0.55, 0.005, 0.6);
     osc.connect(g); g.connect(o); osc.start(t); osc.stop(t + 0.7); lfo.start(t); lfo.stop(t + 0.7);
+    hold(o, t + 0.7);
   };
   S.slam = (pan = 0) => {
     if (!ctx) return;
@@ -2008,7 +2036,7 @@ const SFX = (() => {
 
   // 붙어 있던 입술이 떨어지는 '쩝'. 입안 공명이 순식간에 낮아지는 것이 이 소리의 전부다.
   function smack(dest, t, level, bright) {
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.7; lp.connect(dest);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.7; lp.connect(dest); lp._out = dest._out;
     const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; bp.type = 'bandpass'; bp.Q.value = 6;
     bp.frequency.setValueAtTime(bright, t);
@@ -2016,7 +2044,7 @@ const SFX = (() => {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(level * 0.55, t + 0.0015);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.042);
     s.connect(bp); bp.connect(g); g.connect(lp);
-    s.start(t, Math.random() * 1.5); s.stop(t + 0.09);
+    s.start(t, Math.random() * 1.5); s.stop(t + 0.09); hold(dest, t + 0.09);
     tone(lp, t, { type: 'sine', f0: bright * 0.62, f1: 118, dur: 0.042, peak: level * 1.25, a: 0.0012 });
     tone(lp, t, { type: 'triangle', f0: bright * 0.30, f1: 96, dur: 0.030, peak: level * 0.55, a: 0.0012 });
     burst(lp, t, { dur: 0.006, peak: level * 0.20, type: 'highpass', f: 4200 });
@@ -2047,6 +2075,7 @@ const SFX = (() => {
     g.gain.linearRampToValueAtTime(0.0001, t + dur);
     g.connect(dest);
     for (const o of [src, sub]) { o.start(t); o.stop(t + dur + 0.05); }
+    hold(dest, t + dur + 0.05);
   }
   // 냠냠·쩝쩝: 한 번은 '쩝+냠', 한 번은 '쩝쩝'. 음식에 따라 바삭·후루룩·꿀꺽으로 바뀐다.
   let chewTick = 0;
@@ -2318,7 +2347,7 @@ const SFX = (() => {
     burst(o,t+.10,{dur:.22,peak:.16,a:.02,type:'bandpass',f:480,f1:1800,q:.8});};
 
 S.batOffscreenCrash = (pan = 0) => {
-  if (!ctx || !on || ctx.state !== 'running') return;
+  if (!take && (!ctx || !on || ctx.state !== 'running')) return;
 
   // 화면 밖으로 사라진 직후, 살짝 늦게 첫 충돌.
   const t = ctx.currentTime + .065;
@@ -2593,6 +2622,134 @@ S.batOffscreenCrash = (pan = 0) => {
   };
   S.audioTrims=Object.freeze(trims);
 
+  /* 미리 녹음
+     한 대에 음원 열 개 안팎(의자는 예순 개)을 그 자리에서 계산하면 느린 폰에서 소리가 끊긴다.
+     그래서 위에 있는 소리 함수를 화면 뒤에서 한 번씩 돌려 파형으로 떠 놓고, 다음부터는 그 파형 하나만 튼다.
+     세기나 목소리 높이가 다르면 따로 뜨고, 칠 때마다 조금씩 다른 소리는 여러 벌(n) 떠서 섞어 쓴다.
+     아직 덜 떴거나 녹음을 못 하는 브라우저에서는 전처럼 그 자리에서 만든다. */
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const takes = new Map(), takeJobs = [], readies = {};
+  let taping = false, tapeOff = !Offline;
+  // 녹음용 출력. 좌우 위치와 리버브는 틀 때 out()이 그대로 붙인다.
+  // wide: 소리 하나 안에서 좌우·리버브가 제각각이면 네 줄(왼쪽, 오른쪽, 리버브 왼쪽, 리버브 오른쪽)로 뜬다.
+  function recorder(rec, c) {
+    let mix = rec.destination;
+    if (c.wide) { mix = rec.createChannelMerger(4); mix.connect(rec.destination); }
+    return { out(pan, wet, isVoice) {
+      const g = rec.createGain(), trim = rec.createGain();
+      trim.gain.value = effectTrim; g.connect(trim);
+      if (!c.wide) { trim.connect(mix); c.wet = wet; c.isVoice = isVoice; return g; }
+      const p = rec.createStereoPanner(), dry = rec.createChannelSplitter(2), send = rec.createGain(), echo = rec.createChannelSplitter(2);
+      p.pan.value = Math.max(-1, Math.min(1, pan)); send.gain.value = wet;
+      trim.connect(p); p.connect(dry); p.connect(send); send.connect(echo);
+      for (const i of [0, 1]) { dry.connect(mix, i, i); echo.connect(mix, i, i + 2); }
+      return g;
+    } };
+  }
+  function tapeNext() {
+    if (taping || tapeOff || !takeJobs.length) return;
+    taping = true;
+    const work = () => {
+      const [c, v] = takeJobs.shift(), live = ctx;
+      const fail = () => { tapeOff = true; takes.clear(); takeJobs.length = 0; };
+      const done = b => {
+        taping = false;
+        if (tapeOff) return;
+        if (takes.get(c.key) === c) c.list.push(b);
+        tapeNext();
+      };
+      try {
+        const rec = new Offline(c.wide ? 4 : 1, Math.ceil(c.sec * live.sampleRate), live.sampleRate);
+        try { take = recorder(rec, c); ctx = rec; c.make(v); } finally { ctx = live; take = null; }
+        rec.oncomplete = e => done(e.renderedBuffer);
+        const p = rec.startRendering(); if (p && p.catch) p.catch(fail);
+      } catch (_) { fail(); }
+    };
+    if (window.requestIdleCallback) requestIdleCallback(work, { timeout: 250 }); else setTimeout(work, 30);
+  }
+  function takeOf(key, n, sec, wide, make) {
+    let c = takes.get(key);
+    if (!c) {
+      c = { key, sec, wide, make, n, list: [], last: -1, used: 0, wet: 0, isVoice: false };
+      takes.set(key, c);
+      for (let v = 0; v < n; v++) takeJobs.push([c, v]);
+      // 오래 안 쓴 것부터 버려서 녹음이 메모리 20MB 안팎을 넘지 않게 한다.
+      let total = 0; for (const x of takes.values()) total += x.n * x.sec * (x.wide ? 4 : 1);
+      while (total > 110) {
+        let old = null; for (const x of takes.values()) if (x !== c && x.list.length === x.n && (!old || x.used < old.used)) old = x;
+        if (!old) break;
+        takes.delete(old.key); total -= old.n * old.sec * (old.wide ? 4 : 1);
+      }
+      tapeNext();
+    }
+    c.used = performance.now();
+    return c;
+  }
+  // 떠 놓은 것이 있으면 틀고 true. 한 벌뿐이면 똑같은 소리가 되풀이되므로 아직 쓰지 않고, 바로 앞에 튼 벌은 피한다.
+  function playTake(c, pan, rate) {
+    const m = c.list.length; if (!m || (m === 1 && c.n > 1)) return false;
+    let i = (Math.random() * (c.last < 0 || m === 1 ? m : m - 1)) | 0; if (m > 1 && c.last >= 0 && i >= c.last) i++;
+    c.last = i;
+    const s = ctx.createBufferSource(), t = ctx.currentTime, end = t + c.sec / rate;
+    s.buffer = c.list[i]; s.playbackRate.value = rate;
+    if (!c.wide) { const o = out(pan, c.wet, c.isVoice); s.connect(o); s.start(t); hold(o, end); return true; }
+    // 떠 놓은 좌우를 pan만큼 돌린다. 그 자리에서 만들 때와 좌우 크기가 같다.
+    const split = ctx.createChannelSplitter(4), a = Math.max(-1, Math.min(1, pan)) * Math.PI / 4, tail = [];
+    s.connect(split);
+    for (const [l, to] of [[0, bus], [2, verb]]) {
+      const pair = ctx.createChannelMerger(2);
+      for (const [from, side, k] of [[l, 0, Math.cos(a)], [l + 1, 0, -Math.sin(a)], [l, 1, Math.sin(a)], [l + 1, 1, Math.cos(a)]]) {
+        if (!k) continue;
+        const g = ctx.createGain(); g.gain.value = k; split.connect(g, from); g.connect(pair, 0, side);
+      }
+      pair.connect(to); tail.push(pair);
+    }
+    s.start(t); letGoLater({ end, keep: false, tail });
+    return true;
+  }
+  // plan(...원래 인자) → { id: 따로 뜰 구분, args: v => 녹음할 때 넣을 인자, pan, rate, sec }
+  function tape(name, n, sec, plan, wide = false) {
+    const live = S[name];
+    const find = args => { const p = plan(...args); return [takeOf(name + (p.id === undefined ? '' : '|' + p.id), n, p.sec || sec, wide, v => live(...p.args(v))), p]; };
+    S[name] = (...args) => {
+      if (!ctx) return;
+      if (take || tapeOff) return live(...args);
+      const [c, p] = find(args);
+      if (p.skip || !playTake(c, p.pan || 0, p.rate || 1)) return live(...args);
+    };
+    readies[name] = (...args) => { if (ctx && !tapeOff) find(args); };
+  }
+  const step = (x, size) => Math.round(x / size);
+  // 세기가 바꾸는 것은 길이 몇 ms와 한 겹의 크기뿐이라, 귀로 구별되지 않을 만큼 잘게 나눈다.
+  tape('punch', 8, .43, (power = 1, pan = 0) => { const q = Math.min(1.8, power), i = q > 1.2 ? Math.max(13, step(q, .1)) : step(q, .1); return { id: i, args: () => [i / 10, 0], pan }; });
+  tape('slap', 6, .21, (pan = 0, power = 1) => { const i = step(power, .1); return { id: i, args: () => [0, i / 10], pan }; });
+  tape('hammer', 6, .3, (pan = 0, power = 1) => { const i = step(Math.min(2.5, power), .4); return { id: i, args: () => [0, i * .4], pan }; });
+  tape('pan', 6, .26, (pan = 0, power = 1, glance = false) => { const i = step(Math.min(2.1, power), .3); return { id: i + (glance ? 'g' : ''), args: () => [0, i * .3, glance], pan }; });
+  tape('bat', 6, .28, (pan = 0, power = 1) => { const i = step(Math.min(2.3, power), .3); return { id: i, args: () => [0, i * .3], pan }; });
+  tape('rope', 6, .15, (pan = 0) => ({ args: () => [0], pan }));
+  const plain = (pan = 0) => ({ args: () => [0], pan });
+  tape('batFull', 4, .4, plain);
+  tape('brickImpact', 4, .22, plain);
+  tape('wallCrash', 3, .32, plain);
+  tape('slam', 3, .67, plain);
+  tape('batOffscreenCrash', 3, 1.03, (pan = 0) => ({ args: () => [0], pan: Math.max(-.92, Math.min(.92, pan)), skip: !on || ctx.state !== 'running' }));
+  tape('floorCrash', 3, .23, (pan = 0, soft = false) => ({ id: +soft, args: () => [0, soft], pan }));
+  tape('chairCrash', 4, 1.02, (pan = 0, power = 1) => { const i = step(Math.min(1.3, .8 + power * .18), .05); return { id: i, args: () => [0, (i * .05 - .8) / .18], pan }; }, true);
+  tape('scream', 1, .72, ({ pitch = 170, pan = 0 } = {}) => ({ id: step(pitch, 1), args: () => [{ pitch, pan: 0 }], pan }), true);
+  // 외마디: 모음 셋 × 높이 세 칸을 뜨고, 틀 때 높이를 ±4% 흔들어 원래의 높낮이 폭을 채운다.
+  tape('yelp', 9, .47, ({ pitch = 170, power = 1, pan = 0 } = {}) => {
+    const i = step(power, .2);
+    return { id: step(pitch, 1) + '|' + i, sec: .24 + i * .02, args: v => [{ pitch, power: i * .2, pan: 0, k: 1.5 + .4 * (v % 3 + .5) / 3, vowel: YELPS[(v / 3) | 0] }], pan, rate: R(.96, 1.04) };
+  });
+  // 도구를 고르면 그 도구의 소리를 미리 떠 둔다. 첫 방부터 끊기지 않게.
+  const toolTakes = {
+    hand: [['punch', 1], ['slap', 0, .9]], hammer: [['hammer', 0, 1.38]], pan: [['pan', 0, 1.34]], rope: [['rope']],
+    bat: [['bat', 0, 1.43], ['batFull'], ['batOffscreenCrash']], brick: [['brickImpact'], ['floorCrash', 0, true]],
+    chair: [['chairCrash', 0, 2.5], ['wallCrash'], ['floorCrash']]
+  };
+  const readyTool = name => { for (const [k, ...args] of toolTakes[name] || []) readies[k](...args); };
+  addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-tool]'); if (b) { unlock(); readyTool(b.dataset.tool); } }, true);
+
   // FULLNESS_V1: 토하기 전 헛구역질과 토사물 소리
   S.gag=({pitch=155,pan=0}={})=>{
     if(!ctx)return;
@@ -2618,7 +2775,9 @@ S.batOffscreenCrash = (pan = 0) => {
 
 
   // 말랑이 모드: 본편과 같은 출력단(압축·리버브·소리 끄기)을 쓰도록 내부 도구를 내어 준다.
-  S.__ml = { get ctx() { return ctx; }, get noise() { return noise; }, out, env, tone, burst, clicks, voice, init };
+  // out: 출력을 돌려 쓰는 소리가 많아 저절로 떼지 않는다. 한 번 쓰고 버릴 때는 life(초)를 주면 그 뒤에 뗀다.
+  S.__ml = { get ctx() { return ctx; }, get noise() { return noise; }, env, tone, burst, clicks, voice, init,
+    out(pan, wet, isVoice, life) { const g = out(pan, wet, isVoice); if (life) hold(g, ctx.currentTime + life); else g._out.keep = true; return g; } };
   S.unlock = unlock; S.setOn = function(v){if(!v){S.waterStop();S.bearQuiet();S.alarmStop();}setOn(v);};
   return S;
 })();
@@ -17446,7 +17605,7 @@ function auPee(dt, flow) {
 /* 방귀: 톱니파를 낮게 깔고 진폭을 부르르 떨게 한다. 뒤로 갈수록 음이 흔들린다. */
 function auFart(n) {
   const K = auK(); if (!K) return;
-  const ctx = K.ctx, t = ctx.currentTime + .01, o = K.out(rand(-.15, .15), .1), dur = rand(.28, .46) * (n > 1 ? 1.3 : 1), f0 = rand(92, 128);
+  const ctx = K.ctx, t = ctx.currentTime + .01, o = K.out(rand(-.15, .15), .1, false, 1), dur = rand(.28, .46) * (n > 1 ? 1.3 : 1), f0 = rand(92, 128);
   const osc = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), am = ctx.createOscillator(), ag = ctx.createGain();
   osc.type = 'sawtooth';
   osc.frequency.setValueAtTime(f0 * 1.25, t); osc.frequency.exponentialRampToValueAtTime(f0, t + dur * .3); osc.frequency.linearRampToValueAtTime(f0 * rand(.72, 1.35), t + dur);
@@ -18228,9 +18387,9 @@ const softToy = (() => {
     }
     let wob=null;
     return {
-      contact(x,power){const c=live();if(c)squish(c,K.out(panOf(x),.035),c.currentTime,power);},
-      squeak(x,speed,power){const c=live();if(c)squeak(c,K.out(panOf(x),.02),c.currentTime,560+520*clamp(speed,0,1),power);},
-      shing(x){const c=live();if(c)shing(c,K.out(panOf(x),.12),c.currentTime);},
+      contact(x,power){const c=live();if(c)squish(c,K.out(panOf(x),.035,false,.5),c.currentTime,power);},
+      squeak(x,speed,power){const c=live();if(c)squeak(c,K.out(panOf(x),.02,false,.4),c.currentTime,560+520*clamp(speed,0,1),power);},
+      shing(x){const c=live();if(c)shing(c,K.out(panOf(x),.12,false,2),c.currentTime);},
       whoosh(x){if(live())SFX.whoosh(panOf(x),false);},
       gasp(x){
         const c=live();if(!c||!K.voice||!G.v)return;
