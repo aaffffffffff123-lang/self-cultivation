@@ -1197,7 +1197,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=8"></script>
+<script src="messages.js?v=9"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
 <style>
 /* Allow translated labels to fit the existing controls on narrow screens. */
@@ -3435,7 +3435,7 @@ const LOOKS = {
 /* 외모 데이터는 게임 상태와 분리한다. 구버전 무작위 외모도 그대로 받아들인다. */
 const LOOK_OPTIONS = {
   faceShape:[['oval','달걀형'],['round','둥근형'],['square','각진형'],['long','긴 얼굴'],['heart','역삼각형'],['pear','넓은 턱']],
-  style:[['part','가르마'],['bowl','바가지'],['slick','올백'],['spiky','삐죽머리'],['buzz','짧은 머리'],['curly','곱슬머리'],['bob','단발'],['bobRound','둥근 단발'],['bobFlip','뻗침 단발'],['bobLayers','레이어드 단발'],['long','긴 머리'],['pony','묶은 머리'],['mohawk','모히칸'],['bald','벗겨진 머리'],['shaved','민머리']],
+  style:[['part','가르마'],['bowl','바가지'],['slick','올백'],['spiky','삐죽머리'],['buzz','짧은 머리'],['curly','곱슬머리'],['bob','단발'],['bobRound','둥근 단발'],['bobFlip','뻗침 단발'],['bobLayers','레이어드 단발'],['long','긴 머리'],['pony','묶은 머리'],['mohawk','모히칸'],['bald','벗겨진 머리'],['shaved','민머리'],['curlyPuff','풍성한 곱슬']],
   eyeStyle:[['round','동그란 눈'],['oval','세로 눈'],['narrow','가는 눈'],['sleepy','처진 눈'],['sharp','올라간 눈'],['dot','점눈']],
   browStyle:[['straight','일자'],['arch','아치'],['angle','꺾인 눈썹'],['soft','처진 눈썹'],['short','짧은 눈썹'],['none','없음']],
   noseStyle:[['button','동그란 코'],['small','작은 코'],['wide','넓은 코'],['long','긴 코'],['point','뾰족한 코'],['flat','납작한 코']],
@@ -3691,9 +3691,139 @@ function fitCenterBob(v){
   v.bobHugWidth=2*Math.max(upright+(L.style==="bobRound" ? .149 : .105),leaning+.046);
 }
 function fittedBobWidth(v,lean=false){
-  if(!v || !isCenterBob(v.look.style))return 0;
+  if(!v || !hasFittedLocks(v.look.style))return 0;
   return (lean?v.bobHugWidth:v.bobWidth)||0;
 }
+
+// 타래를 얼굴 모양에 맞춰 앉히는 머리들. 얼굴을 바꾸면 다시 앉히고, 옆으로 퍼진 만큼 카메라가 물러난다.
+function hasFittedLocks(style){return isCenterBob(style)||style==='curlyPuff';}
+// 풍성한 곱슬: 한쪽으로 살짝 치우친 가르마에서 부푼 타래가 구불구불 내려오고, 끝이 바깥으로 말린다.
+// 타래마다 따로 떨어지고 헝클어지는 것은 다른 머리와 같다. 길이 단위는 머리 반지름이다.
+const PuffyCurls=(()=>{
+  const SEG=12,TAU=2*Math.PI,ramp=THREE.MathUtils.smoothstep;
+  // 가르마에서 a 방향(0 앞, π 뒤)으로 내려가는 길. q: 0 가르마, 1 귀 높이, 2 머리 밑.
+  function way(a,q){
+    const s=Math.sin(a),c=Math.cos(a),k=(q-1)*Math.PI/2;
+    if(q>1)return V3(s*Math.cos(k),-Math.sin(k),c*Math.cos(k));
+    const x=-.13,z=c*(c>0?.7:.3),from=V3(x,Math.sqrt(1-x*x-z*z),z),to=V3(s,0,c);
+    const w=Math.acos(clamp(from.dot(to),-1,1));
+    return from.multiplyScalar(Math.sin((1-q)*w)/Math.sin(w)).addScaledVector(to,Math.sin(q*w)/Math.sin(w));
+  }
+  // 타래 가운데가 두피에서 떠 있는 두께. 이마 쪽은 붙고 옆과 뒤는 부푼다.
+  const rise=[[0,-.03],[.1,.10],[.3,.19],[.62,.27],[1,.32],[1.3,.28],[1.6,.14],[2,0]];
+  function puff(a,q){
+    let i=1;while(i<rise.length-1&&q>rise[i][0])i++;
+    const [q0,r0]=rise[i-1],[q1,r1]=rise[i];
+    return lerp(r0,r1,(q-q0)/(q1-q0))*lerp(1,.42,clamp((Math.cos(a)-.45)/.45,0,1));
+  }
+  // to: 어디까지 내려오나, lift: 겹의 높이, w·b: 반너비·반두께, wave·turns·ph: 물결의 크기·수·위상,
+  // drift: 내려가며 옆으로 흐르는 양, hook·bend: 끝이 말리는 반지름·각도, out: 1이면 바깥으로 0이면 옆으로 말림,
+  // side: 말리는 쪽, tip: 끝의 굵기, root: 빠지거나 헝클어질 때의 뿌리 자리, steps: 마디 수, tone: 밝은 가닥,
+  // nape: 뒷목 한가운데 타래를 줄이는 길이. 줄이지 않으면 앞에서 볼 때 끝만 턱 밑에 점처럼 떠 보인다.
+  // 옆과 뒤는 네 겹. 맨 안쪽은 살이 비치지 않게 메우고, 바깥 겹으로 갈수록 짧아지며 끝이 말린다.
+  const layers=[
+    {n:9,from:1.28,to:1.42,step:.05,lift:-.22,w:.36,b:.17,wave:.05,turns:2.2,ph:1.3,hook:.12,bend:1.6,out:.4,tip:.72,root:.7,tone:9,steps:14,seed:91},
+    {n:15,from:1,to:1.26,step:.2,nape:.34,lift:-.1,w:.25,b:.19,wave:.15,turns:2.4,ph:0,hook:.21,bend:3.2,out:.75,tip:.4,root:.62,tone:1,steps:24,seed:91},
+    {n:11,from:1.08,to:1,step:.16,lift:.02,w:.29,b:.2,wave:.16,turns:2,ph:0,hook:.2,bend:2.8,out:.6,tip:.42,root:.55,tone:2,steps:24,seed:39,turn:-1},
+    {n:9,from:.92,to:.62,step:.13,lift:.06,w:.34,b:.17,wave:.12,turns:1.3,ph:0,hook:.17,bend:2.1,out:.3,front:.05,tip:.34,root:.35,tone:0,steps:20,seed:28}
+  ];
+  const locks=[];
+  for(const o of layers){
+    const rr=seededLookRandom(o.seed),vary=x=>(rr()*2-1)*x;rr();rr();
+    for(let j=0;j<o.n;j++){
+      const a=o.from+(TAU-2*o.from)*j/(o.n-1),nape=2*j===o.n-1&&o.nape||0;
+      locks.push({...o,a,to:o.to+(j%2)*o.step+vary(.04)-nape,ph:o.ph*j+vary(.5),drift:vary(.05),side:(j%2?1:-1)*(o.turn||1)*(a>Math.PI?-1:1)*(nape?-1:1),
+        out:o.front!==undefined&&Math.cos(a)>.2?o.front:o.out,tone:j%3===o.tone});
+    }
+  }
+  // 앞머리: 눈썹 언저리까지 갈라져 내려오고, 가운데 한 가닥만 눈 사이로 길게 온다.
+  for(const [a,to,w,wave,ph,drift,side,tone] of [
+    [-.98,.98,.23,.09,0,-.02,-1,0],[-.64,.66,.2,.08,.6,-.08,-1,1],[-.3,.56,.19,.07,-.5,-.04,-1,0],[-.02,.78,.175,.08,0,.03,1,1],
+    [.34,.58,.2,.07,.5,.05,1,0],[.72,.74,.21,.08,-.2,.1,1,1],[1,.95,.21,.08,.3,.02,1,0]])
+    locks.push({a,to,w,wave,ph,drift,side,tone,lift:.08,b:.13,turns:1,hook:.12,bend:1.7,out:.1,tip:.48,root:.45,steps:20});
+
+  // 타래 하나의 모양을 지금 얼굴 위에 잡는다. 얼굴이 좁거나 길어져도 부푼 두께와 말린 정도는 그대로다.
+  function curve(L,o){
+    const M=o.steps,K=Math.round(M*.4),R=HEAD_R,pts=[],size=[];
+    const turns=o.turns*(.4+.57*L.headH),wide=1+Math.cos(o.a)**2*Math.max(0,faceWidthAt(L.faceShape,.3)*L.headW/.88-1);
+    // 얼굴이 길면 정수리가 뾰족해지므로, 그만큼 위쪽을 덜 띄우고 어깨 자리를 채운다.
+    const tall=Math.max(0,L.headH-1.05);
+    const at=(a,q,lift)=>{const d=way(a,q),y=Math.max(0,d.y),k=1-tall*(1.1*y*y*y*y-2.2*y*y*(1-y*y));return ngFaceSurface(L,d).addScaledVector(d,(puff(a,q)+lift)*k*R);};
+    let last;
+    for(let i=0;i<=M;i++){
+      const t=i/M,q=o.to*t,a=o.a+o.drift*t*t,grow=ramp(t,.12,.72),ph=o.ph-TAU*turns*(1-Math.pow(t,1.15));
+      const lift=o.lift*Math.min(1,t*5),p=at(a,q,lift),d=last=way(a,q);
+      const side=at(a,q+.02,lift).sub(p).cross(d).normalize();
+      pts.push(p.addScaledVector(d,o.wave*R*.62*grow*Math.cos(ph)).addScaledVector(side,o.side*o.wave*R*grow*Math.sin(ph)));
+      size.push(Math.sin(Math.min(1,t/.18)*Math.PI/2)*lerp(1,o.tip,ramp(t,.42,1)));
+    }
+    const end=pts[M],T=end.clone().sub(pts[M-1]).normalize(),N=last.setY(last.y*.3).normalize();
+    const across=V3().crossVectors(T,N).normalize().multiplyScalar(o.side*(1-o.out));
+    const C=N.multiplyScalar(o.out).add(across).projectOnPlane(T).normalize();
+    for(let i=1;i<=K;i++){
+      const k=i/K,r=o.hook*R*(1-.25*k);
+      pts.push(end.clone().addScaledVector(T,r*1.15*Math.sin(k*o.bend)).addScaledVector(C,r*(1-Math.cos(k*o.bend))));
+      size.push(o.tip*Math.pow(1-k,.85));
+    }
+    if(L.hairFlip)for(const p of pts)p.x=-p.x;
+    return {pts,size,w:o.w*R*wide,b:o.b*R};
+  }
+  // 길을 따라 가운데가 도톰하고 가장자리가 얇은 단면을 이어 붙인다.
+  function skin({pts,size,w,b},origin,position){
+    const n=pts.length-1,t=V3(),out=pts[0].clone(),u=V3();
+    let far=0,upright=0,leaning=0;
+    pts.forEach((p,i)=>{
+      t.copy(pts[Math.min(n,i+1)]).sub(pts[Math.max(0,i-1)]).normalize();
+      out.projectOnPlane(t).normalize();u.crossVectors(t,out);
+      for(let j=0;j<SEG;j++){
+        const e=Math.sin(TAU*j/SEG),x=Math.cos(TAU*j/SEG)*w*size[i],y=e*(.62+.38*Math.abs(e))*b*Math.pow(size[i],.8);
+        const px=p.x+u.x*x+out.x*y,py=p.y+u.y*x+out.y*y,pz=p.z+u.z*x+out.z*y;
+        position.setXYZ(i*SEG+j,px-origin.x,py-origin.y,pz-origin.z);
+        far=Math.max(far,Math.hypot(px-origin.x,py-origin.y,pz-origin.z));
+        upright=Math.max(upright,Math.abs(px));leaning=Math.max(leaning,Math.abs(px)*Math.cos(.39)+Math.abs(py)*Math.sin(.39));
+      }
+    });
+    position.needsUpdate=true;
+    return {far,upright,leaning};
+  }
+  function build(v,base,accent){
+    for(const o of locks){
+      const n=o.steps+Math.round(o.steps*.4),index=[];
+      for(let i=0;i<n;i++)for(let j=0;j<SEG;j++){
+        const k=i*SEG+j,m=i*SEG+(j+1)%SEG;
+        if(i>0)index.push(k,k+SEG,m);
+        if(i<n-1)index.push(m,k+SEG,m+SEG);
+      }
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array((n+1)*SEG*3),3));geo.setIndex(index);
+      const g=new THREE.Group(),d=way(o.a,o.root).normalize();v.headMesh.add(g);
+      if(v.look.hairFlip)d.x=-d.x;
+      g.userData={d,base:g.quaternion.clone(),mess:0,curl:o};
+      const m=mesh(geo,o.tone?accent:base,g);
+      m.userData.part='head';v.parts.push(m);v.hair.push(g);
+    }
+    fit(v);
+  }
+  // 얼굴을 바꿀 때마다 남아 있는 타래만 다시 앉힌다. 빠진 타래는 되살리지 않는다.
+  function fit(v){
+    let upright=0,leaning=0;
+    for(const g of v.hair){
+      const o=g.userData.curl;if(!o||g.parent!==v.headMesh)continue;
+      const geo=g.children[0].geometry;
+      g.position.copy(v.surfacePoint(g.userData.d,-HEAD_R*.04));
+      const lock=curve(v.look,o),r=skin(lock,g.position,geo.attributes.position);
+      upright=Math.max(upright,r.upright);leaning=Math.max(leaning,r.leaning);
+      g.userData.bobSwing=clamp(.224/r.far,.3,1);
+      geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
+      // 한 점으로 모이는 양 끝은 면 방향도 하나로 모은다. 안 그러면 말랑이의 왁스가 머리 끝에서 벌어진다.
+      const P=lock.pts,n=P.length-1,N=geo.attributes.normal,root=P[0].clone().sub(P[1]).normalize(),tip=P[n].clone().sub(P[n-1]).normalize();
+      for(let j=0;j<SEG;j++){N.setXYZ(j,root.x,root.y,root.z);N.setXYZ(n*SEG+j,tip.x,tip.y,tip.z);}
+    }
+    // 안아 주기·곰인형 화면이 머리 너비만큼 물러나게 단발과 같은 자리에 적어 둔다.
+    v.bobWidth=2*(upright+.075);v.bobHugWidth=2*Math.max(upright+.105,leaning+.046);
+  }
+  return {build,fit};
+})();
 
 class Villain {
   constructor(look=null, hostScene=scene) {
@@ -3973,6 +4103,7 @@ ntag.renderOrder = 2;
     };
     lines.buzz=lines.slick;lines.curly=lines.part;lines.pony=lines.slick;lines.mohawk=lines.spiky;lines.shaved=lines.slick;
     if(isCenterBob(style))lines[style]=[[0,.703],[.18,.716],[.48,.84],[.78,1.02],[1.02,1.28],[1.26,2.06],[2.1,2.39],[Math.PI,2.44]];
+    lines.curlyPuff=[[0,.74],[.5,.84],[.95,1.2],[1.26,2.04],[2.1,2.28],[Math.PI,2.32]];
     lines.bob=[[0,.82],[.6,.92],[1.05,1.22],[1.3,2.10],[2.1,2.38],[Math.PI,2.42]];
     lines.long=[[0,.66],[.6,.79],[1.05,1.2],[1.3,2.18],[2.1,2.5],[Math.PI,2.55]];
     const interp = (tab, a) => { for (let i = 1; i < tab.length; i++) if (a <= tab[i][0]) return lerp(tab[i - 1][1], tab[i][1], (a - tab[i - 1][0]) / (tab[i][0] - tab[i - 1][0])); return tab[tab.length - 1][1]; };
@@ -3999,6 +4130,7 @@ ntag.renderOrder = 2;
     cap.scale.set(1, style === 'slick' ? 0.99 : 1.02, 1.01);
     this.cap = cap;cap.userData.sphereBase=Float32Array.from(cap.geometry.attributes.position.array);
     if(isCenterBob(style)){buildCenterBob(this,hm,hm2,rnd);return;}
+    if(style==='curlyPuff'){PuffyCurls.build(this,hm,hm2);return;}
     if(style==='shaved'){cap.visible=false;return;}
     if(style==='buzz')return;
     if(style==='mohawk'){
@@ -4529,7 +4661,7 @@ ntag.renderOrder = 2;
       this.parts=this.parts.filter(m=>!old.some(o=>isAttached(m,o)));
       this.releaseVisual(old);this.hair=[];this.buildHair();
     }
-    else if(prev&&isCenterBob(L.style)&&['faceShape','headW','headH','cheekFat','cheekBone','jawWidth','jawLength','templeHollow','earSize','earY','earPoint','earLobe'].some(k=>prev[k]!==L[k]))fitCenterBob(this);
+    else if(prev&&hasFittedLocks(L.style)&&['faceShape','headW','headH','cheekFat','cheekBone','jawWidth','jawLength','templeHollow','earSize','earY','earPoint','earLobe'].some(k=>prev[k]!==L[k]))(isCenterBob(L.style)?fitCenterBob:PuffyCurls.fit)(this);
     // 모양 변경 시 두피도 같은 윤곽을 사용한다. 얼굴 변형은 머리카락 좌표에도 적용된다.
     if(this.cap){
       const p=this.cap.geometry.attributes.position,b=this.cap.userData.sphereBase;
@@ -5641,7 +5773,7 @@ function fit() {
   const L = G.v?.look;
   const y0 = -FOOT_MARGIN;
   const y1 = L
-    ? Math.max(1.93, 1.06 * L.bodyH + G.v.headStandY() + HEAD_R * L.headH + (['spiky', 'mohawk'].includes(L.style) ? .17 : .07))
+    ? Math.max(1.93, 1.06 * L.bodyH + G.v.headStandY() + HEAD_R * L.headH + (['spiky', 'mohawk'].includes(L.style) ? .17 : L.style==='curlyPuff' ? .02 + .1 * L.headH : .07))
     : 1.93;
   const h = Math.max((y1 - y0) * H / avail, Math.max(1.5,fittedBobWidth(G.v)) / camera.aspect);
   G.viewH = h;
@@ -10122,12 +10254,14 @@ function lookIcon(kind,value='',L=LOOK_DEFAULT){
     hp.bobRound='M40 12C32 4 15 13 15 32C15 46 13 55 26 55Q22 45 25 32Q36 29 40 17Q44 29 55 32Q58 45 54 55C67 55 65 46 65 32C65 13 48 4 40 12Z';
     hp.bobFlip='M40 12C30 4 17 15 16 32C15 44 15 51 8 55Q17 60 26 54C23 48 24 39 25 31Q35 29 40 17Q45 29 55 31C56 39 57 48 54 54Q63 60 72 55C65 51 65 44 64 32C63 15 50 4 40 12Z';
     hp.bobLayers='M40 12C31 4 20 13 18 25Q16 32 12 35L17 35Q15 44 9 47L15 47Q13 54 5 58Q16 63 27 56Q23 48 25 32Q35 30 40 17Q45 30 55 32Q57 48 53 56Q64 63 75 58Q67 54 65 47L71 47Q65 44 63 35L68 35Q64 32 62 25C60 13 49 4 40 12Z';
+    hp.curlyPuff='M37 12C30 3 13 7 10 22Q9 31 2 29Q3 38 12 38Q13 46 4 44Q6 53 16 50Q19 57 10 58Q18 65 25 55Q19 45 23 34Q28 31 30 24Q33 28 29 32Q36 31 37 23Q41 30 37 38Q46 35 45 23Q50 27 48 32Q53 30 52 23Q53 31 57 34Q61 45 55 55Q62 65 70 58Q61 57 64 50Q74 53 76 44Q67 46 68 38Q77 38 78 29Q71 31 70 22C67 7 48 2 37 12Z';
     if(value==='curly'){p+=`<g fill="${hair}" stroke="${ink}" stroke-width="1.3">`+[[22,26],[25,18],[33,14],[43,14],[52,18],[58,26],[25,31],[35,25],[47,24],[56,32]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7"/>`).join('')+'</g>';}
     else if(hp[value||'part'])p+=`<path d="${hp[value||'part']}" fill="${hair}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>`;
     if(isCenterBob(value)){
       p+=line('M36 14Q28 14 24 23M44 14Q52 14 56 23',2.5,'#ffffff70');
       p+=line(value==='bobRound'?'M19 32Q17 46 21 49M61 32Q63 46 59 49':value==='bobFlip'?'M20 32Q20 48 16 52M60 32Q60 48 64 52':'M23 28Q22 37 16 41M57 28Q58 37 64 41M20 44Q19 52 14 55M60 44Q61 52 66 55',1.7,'#ffffff55');
     }
+    if(value==='curlyPuff')p+=line('M34 14Q25 14 21 23M42 13Q53 12 58 23',2.3,'#ffffff70')+line('M16 27Q20 34 17 42M64 27Q60 34 63 42',1.7,'#ffffff55');
     if(value==='part'||value==='slick')p+=line(value==='part'?'M34 15Q41 24 54 23':'M26 17Q43 9 54 20',1.5,'#ffffff77');
     if(value==='bald')p+=line('M33 17Q39 11 43 19M38 16Q42 9 48 18',1.8,hair);
     if(value==='shaved')p+=line('M28 24Q33 19 37 19',3,'#ffffff99');
@@ -13796,7 +13930,7 @@ function ngPoseHug(v,dt){
     localPoints[3].lerpVectors(V3(side*(rx+.16),y+.025,rz+.12),localPoints[3],u);
     if(u<.6)localPoints[3].x=side*(rx+.16);
     const points=localPoints.map(p=>core.localToWorld(p));
-    if(isCenterBob(v.look.style)){
+    if(hasFittedLocks(v.look.style)){
       // Continue the existing sleeve ray past the side of the camera frustum.
       // Keep the elbow, palm and the direction of the visible sleeve intact.
       const start=points[0],elbow=points[1],cam=camera.position;
@@ -14993,7 +15127,8 @@ function ngPoseHug(v,dt){
       const face = V3(0, 0, 1).applyQuaternion(turn).normalize();   // 얼굴이 보는 쪽
       const up = V3(0, 1, 0).applyQuaternion(turn).normalize();     // 머리 위쪽
       const headR = HEAD_R * Math.max(0.6, v.look.headH || 1);
-      const frame = headR * 3.35;                      // 머리 위아래로 여유를 두고 어깨까지
+      let frame = headR * 3.35;                        // 머리 위아래로 여유를 두고 어깨까지
+      if (v.look.style === 'curlyPuff') frame = Math.max(frame, (fittedBobWidth(v) - .1) * ph / pw);   // 부푼 머리는 양옆이 잘리지 않게 조금 물러난다
       const cam = new THREE.PerspectiveCamera(26, pw / ph, 0.05, 60);
       const dist = frame / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
       // 쓰러져 있어도 사진은 똑바로 선 얼굴로 나오게 머리 자세를 기준으로 찍는다.
@@ -19461,7 +19596,7 @@ const Nap=(()=>{
     const hq=v.head.getWorldQuaternion(new T.Quaternion());
     for(let i=0;i<2;i++){
       const a=v.armRig[i],s=a.s;
-      const padded=isCenterBob(v.look.style)||['bob','long','curly'].includes(v.look.style);
+      const padded=hasFittedLocks(v.look.style)||['bob','long','curly'].includes(v.look.style);
       const out=V3(s*.77,0,.69).normalize().applyQuaternion(hq);
       const top=V3(0,.98,.2).normalize().applyQuaternion(hq);
       const target=v.ears[i].mesh.getWorldPosition(V3()).addScaledVector(out,padded?.088:.073).addScaledVector(top,-.069);
@@ -19474,6 +19609,7 @@ const Nap=(()=>{
         // little more clearance because the face is turned toward the camera.
         target.addScaledVector(out,(v.look.style==='bobFlip'?.045:s<0?.068:.028)*v.look.headW);
       }
+      if(v.look.style==='curlyPuff')target.addScaledVector(out,.12*v.look.headW);   // 부푼 머리 바깥에서 귀를 막는다
       const elbow=s<0&&padded
         ?v.head.localToWorld(V3(-.50*v.look.headW,-.44*v.look.headH,.1)):null;
       window.__NG2.mealArm(v,a,target,weight,out,elbow);
@@ -19571,7 +19707,8 @@ const Nap=(()=>{
     const tuck=S(1,2.62,t)*(1-S(.055,.39,d));
     const span=spanFor(v),headDist=.56*bh+v.headStandY();
     const hipY=top+.198*bw;
-    const rest=Math.acos(clamp((top+.128+.33*v.look.headW-hipY)/headDist,.036,.47));
+    const cushion=v.look.style==='curlyPuff'?.07:0;   // 부푼 머리는 베개에 파묻히지 않고 얹힌다
+    const rest=Math.acos(clamp((top+.128+cushion+.33*v.look.headW-hipY)/headDist,.036,.47));
     const spring=d>.19?Math.sin((d-.19)*20)*Math.exp(-7*(d-.19)):0;
     const settle=S(sigh,sigh+.58,t)*(1-S(0,.12,elapsed))*(1-S(0,.12,d));
     const lean=rest*recline+.037*settle-.063*flinch-.032*cover-.02*strain-.235*spring+.018*wobble-.095*sit*(1-recline)-.13*S(1.02,1.56,d)*on;
