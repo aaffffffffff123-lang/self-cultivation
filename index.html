@@ -3702,6 +3702,13 @@ function hasFittedLocks(style){return isCenterBob(style)||style==='curlyPuff'||s
 // 타래마다 따로 떨어지고 헝클어지는 것은 다른 머리와 같다.
 const LockHair=(()=>{
   const SEG=12,TAU=2*Math.PI;
+  const ringCos=[], ringDepth=[];
+  for(let j=0;j<SEG;j++){
+    const e=Math.sin(TAU*j/SEG);
+    ringCos.push(Math.cos(TAU*j/SEG));
+    ringDepth.push(e*(.62+.38*Math.abs(e)));
+  }
+  const leanCos=Math.cos(.39),leanSin=Math.sin(.39);
   // 길을 따라 가운데가 도톰하고 가장자리가 얇은 단면을 이어 붙인다. outs가 있으면 마디마다 바깥쪽을 따로 정한다.
   function skin({pts,size,w,b,outs},origin,position){
     const n=pts.length-1,t=V3(),out=pts[0].clone(),u=V3();
@@ -3710,13 +3717,14 @@ const LockHair=(()=>{
       t.copy(pts[Math.min(n,i+1)]).sub(pts[Math.max(0,i-1)]).normalize();
       if(outs)out.copy(outs[i]);
       out.projectOnPlane(t).normalize();u.crossVectors(t,out);
+      const radius=size[i],depth=Math.pow(radius,.8);
       for(let j=0;j<SEG;j++){
-        const e=Math.sin(TAU*j/SEG),x=Math.cos(TAU*j/SEG)*w*size[i],y=e*(.62+.38*Math.abs(e))*b*Math.pow(size[i],.8);
+        const x=ringCos[j]*w*radius,y=ringDepth[j]*b*depth;
         const px=p.x+u.x*x+out.x*y,py=p.y+u.y*x+out.y*y,pz=p.z+u.z*x+out.z*y;
         position.setXYZ(i*SEG+j,px-origin.x,py-origin.y,pz-origin.z);
         far=Math.max(far,Math.hypot(px-origin.x,py-origin.y,pz-origin.z));
         lo=Math.min(lo,px);hi=Math.max(hi,px);
-        upright=Math.max(upright,Math.abs(px));leaning=Math.max(leaning,Math.abs(px)*Math.cos(.39)+Math.abs(py)*Math.sin(.39));
+        upright=Math.max(upright,Math.abs(px));leaning=Math.max(leaning,Math.abs(px)*leanCos+Math.abs(py)*leanSin);
       }
     });
     position.needsUpdate=true;
@@ -4758,7 +4766,7 @@ ntag.renderOrder = 2;
       this.parts=this.parts.filter(m=>!old.some(o=>isAttached(m,o)));
       this.releaseVisual(old);this.hair=[];this.buildHair();
     }
-    else if(prev&&hasFittedLocks(L.style)&&['faceShape','headW','headH','cheekFat','cheekBone','jawWidth','jawLength','templeHollow','earSize','earY','earPoint','earLobe'].some(k=>prev[k]!==L[k]))(isCenterBob(L.style)?fitCenterBob:LockHair.fit)(this);
+    else if(prev&&hasFittedLocks(L.style)&&((L.style==='curlyPuff'&&prev.mouthForward!==L.mouthForward)||['faceShape','headW','headH','cheekFat','cheekBone','jawWidth','jawLength','templeHollow','earSize','earY','earPoint','earLobe'].some(k=>prev[k]!==L[k])))(isCenterBob(L.style)?fitCenterBob:LockHair.fit)(this);
     // 모양 변경 시 두피도 같은 윤곽을 사용한다. 얼굴 변형은 머리카락 좌표에도 적용된다.
     if(this.cap){
       const p=this.cap.geometry.attributes.position,b=this.cap.userData.sphereBase;
@@ -5075,6 +5083,15 @@ function removeParticle(i) {
   // clone sharing the avatar's resources; disposing it would break the worn pair.
   if(p.ownedFragment){p.obj.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();});}
   else if(p.fadeOwn){p.obj.traverse(o=>{if(o.material)for(const m of(Array.isArray(o.material)?o.material:[o.material]))m.dispose();});}
+  // A lock has one mesh, its own geometry, and a shared material. The private
+  // fade material was freed above. Retire the original only after its last use.
+  if(p.hairOwner){
+    const v=p.hairOwner,g=p.obj,m=p.hairMaterial,geo=g.children[0].geometry;
+    const i=v.hair.indexOf(g);if(i>=0)v.hair.splice(i,1);
+    if(v.owned.g.delete(geo))geo.dispose();
+    if(!v.hair.some(h=>h.children[0].material===m)&&!particles.some(q=>q.hairMaterial===m)
+       &&v.owned.m.delete(m))m.dispose();
+  }
   const j=G.junk.indexOf(p.obj);if(j>=0)G.junk.splice(j,1);
 }
 
@@ -6981,7 +6998,10 @@ function loseHair(d, n, force) {
     g.traverse(m => { const i = v.parts.indexOf(m); if (i >= 0) v.parts.splice(i, 1); });
     g.quaternion.copy(wq); g.scale.copy(ws);
     const vel = force.clone().multiplyScalar(-0.5).add(V3(rnd(-1, 1), rnd(1.5, 2.8), rnd(0.2, 1)));
-    spawn(g, wp, vel, { kind: 'hair', r: 0.02, life: 7, fade: true, bounce: 0.1 });
+    // Preserve original material ownership if the style changes mid-flight.
+    const fallen=spawn(g, wp, vel, { kind: 'hair', r: 0.02, life: 7, fade: true, bounce: 0.1 });
+    fallen.hairOwner=v;
+    fallen.hairMaterial=g.children[0].material;
   }
   // 덮개에 빈 자리 뚫기
   { const g = v.capAlpha.g, phi = (Math.atan2(d.z, -d.x) + Math.PI * 2) % (Math.PI * 2);
@@ -19491,6 +19511,11 @@ const Teddy=window.__teddy=(()=>{
       const center=(upper+lower)/2+(top-bottom)*span/(2*H);
       want.lerp(V3(0,center-G.camTarget.y,far-G.camDist),wide);
       if(Number.isFinite(exitTime))want.multiplyScalar(1-ramp(.11,.85,age-exitTime));
+    }
+    // 큰 곱슬은 인형이 손을 떠나도 아직 고개를 기울인다. 세로 화면에서 그쪽으로 살짝 따라간다.
+    if(v.look.style==='curlyPuff'){
+      const room=ramp(1.28,1.52,width)*ramp(1.02,1.42,v.look.headH)*(1-ramp(.47,.63,W/H));
+      want.x+=.054*room*ramp(.5,1.3,age)*(1-ramp(SNAP+1.10,SNAP+1.46,age));
     }
   }
   function placeBubble(){
