@@ -1197,7 +1197,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=11"></script>
+<script src="messages.js?v=12"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
 <style>
 /* Allow translated labels to fit the existing controls on narrow screens. */
@@ -1337,6 +1337,12 @@ html:lang(ja) body #careTools .care-strip>.tool.hold{font-size:10px!important;wh
 <path fill="none" d="M24 29v4m-4 .5 4-1 4 1" stroke-linecap="round" stroke-width="1.6"/>
 <path fill="#f36158" stroke-width="2" d="M24 41 16 38Q13 38 15 46L24 43 33 46Q35 38 32 38Z"/>
 </svg>곰인형</button>
+<button class="tool" data-care="flower" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1f2a5c" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.4">
+<path d="M26 24q2 11-4 21" fill="none" stroke-width="6.6"/><path d="M26 24q2 11-4 21" fill="none" stroke="#3fb878" stroke-width="2.6"/>
+<path d="M25 38Q15 40 9 31q10-3 16 7ZM26.500 33Q29 24 40 25q-2 10-13.500 8Z" fill="#5fcf8f"/>
+<path d="M13 11q0-6 6-5 5-5 11 0 7-2 7 5 1 14-12 15-13-1-12-15Z" fill="#ff5470"/>
+<path d="M13 11q8 3 12 15 4-12 12-15" fill="#ff8da0"/><path d="M19 6q-1 8 6 9 7-1 5-9-5-4-11 0Z" fill="#ff5470"/><path d="M22 8q2 3 5 1" fill="none" stroke-width="2"/>
+</svg>꽃 주기</button>
 <button class="tool" data-care="bandage" aria-label="약 바르기" title="선택한 뒤 캐릭터를 눌러 약 바르기"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="m12 11 11-7 17 25-11 7z" fill="#fffdf4" stroke="#1f2a5c" stroke-width="2.5"/><path d="m29 36 4 6 6-4-4-6M12 11l-3-4 11-7 3 4" fill="#8fdcc9" stroke="#1f2a5c" stroke-width="2.5"/><path d="m21 15 7 10m-9-2 11-7" stroke="#2f9b79" stroke-width="4"/><path d="M7 34q-8 10 0 10t0-10" fill="#c8f0dc" stroke="#1f2a5c" stroke-width="2"/></svg><span>약 바르기</span><span id="medicineProgress" class="badge" hidden></span></button>
 <button class="tool" id="careTalk" data-care="comfort" aria-label="위로 한마디" aria-pressed="false"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 7h38v26H20L8 43V33H5z" fill="#fffdf4" stroke="#1f2a5c" stroke-width="3"/><path d="M13 16h22M13 24h15" stroke="#2f9b79" stroke-width="3" stroke-linecap="round"/></svg><span>위로한마디</span></button>
 <button class="tool" data-care="love" aria-pressed="false"><svg viewBox="0 0 48 48"><use href="#i-love"/></svg>사랑해</button>
@@ -2012,6 +2018,14 @@ const SFX = (() => {
     });
     burst(out(pan, 0.08), t + 0.18, { dur: 0.36, a: 0.07, peak: 0.12, f: 1900, f1: 4200, q: 1.1 });
     burst(out(pan, 0.08), t + 0.43, { dur: 0.22, a: 0.02, peak: 0.08, f: 3000, f1: 1700, q: 1.3 });
+  };
+
+  // 꽃을 내밀거나 거둘 때 잎이 사르락 스치는 소리
+  S.leaf = (pan = 0, power = 1) => {
+    if (!ctx) return;
+    const t = ctx.currentTime, o = out(pan, 0.12);
+    burst(o, t, { dur: 0.34, a: 0.09, peak: 0.06 * power, f: 1900, f1: 4200, q: 0.8 });
+    for (let i = 0; i < 7; i++) burst(o, t + 0.03 + i * 0.055 + R(0, 0.03), { dur: R(0.03, 0.075), a: R(0.004, 0.012), peak: power * R(0.05, 0.11), f: R(2200, 5400), q: R(1.2, 2.6) });
   };
 
   S.whoosh = (pan = 0, big = false) => {
@@ -7338,6 +7352,7 @@ const CARE_LINES=Object.fromEntries(['comfort','hand','love','thumb','clap','fiv
   .map(k=>[k,[...(CARE_ONLY[k]||[]),...CARE_COMMON]]));
 
 function nextCareLine(group,opening=false){
+  if(group==='flower')return flower.LINE;
   const only=CARE_ONLY[group]||[];
   // 몸짓을 막 시작했을 때는 전용 멘트를 먼저 쓰고, 최근에 한 말이면 공용에서 고른다.
   return chooseDialogue([...only,...CARE_COMMON],'player',opening&&only.length?pick(only):'');
@@ -7385,7 +7400,7 @@ function careSay(group='comfort',force=false){
   if(!force && BUB.text && performance.now()<BUB.until)return;
   const text=nextCareLine(group,force);if(!text)return;
   // 직접 새 말을 건넸을 때만 이전 대꾸를 거둔다. 일반 알림은 지우지 않는다.
-  if(force && (BUB.reply || BUB.text==='이제 마음이 다 풀렸니?')){
+  if(force && (group==='flower' || BUB.reply || BUB.text==='이제 마음이 다 풀렸니?')){
     BUB.text='';BUB.until=0;BUB.reply=null;BPOS.ready=false;
     bubble.style.visibility='hidden';
     bubble.classList.remove('show');
@@ -7395,7 +7410,7 @@ function careSay(group='comfort',force=false){
   CareVoice.say(text,group==='hug');G.lastAct=G.time;G.lastSay=G.time;
   // The character does not lip-sync the player's words; it answers afterwards in its own bubble.
   G.v.mouth.talk=0;
-  if(group!=='five')queueCareReply(group);
+  if(group!=='five'&&group!=='flower')queueCareReply(group);
 }
 function careIsAwkward(v){return G.mode==='care'&&!G.editing&&['stand','hug'].includes(v.state)&&!(v.ouch>0);}
 /* 달래기 대꾸: 내 말이 끝나면 캐릭터가 말풍선으로 받아친다. 대사·몸짓 선택은 아래 CARE_SNUB 구역에 있다. */
@@ -7527,10 +7542,11 @@ function startSocial(kind){
   v.mouth.talk=0;v.careAge=0;v.blink=.65;
   if(!(v.ouch>0)){Object.assign(v.mouth,{open:.025,smile:0,smirk:0,wide:.72,shape:'flat'});v.paintMouth();}
   if(kind==='clap')G.social.phase='clapping';
-  else if(kind==='love'||kind==='thumb'||kind==='five'){
+  else if(kind==='love'||kind==='thumb'||kind==='five'||kind==='flower'){
     // Match the existing visible hand motion. Do not lock during dialogue.
     G.social.releaseAt=kind==='five'?2.15:1.38;ActionGate.enter('gesture');
   }
+  if(kind==='flower'){SFX.leaf(.35);v.blink=6.3;}   // 시선을 옮기는 동안의 눈 깜빡임은 flower가 맡는다
   careSay(kind,true);syncCareSelection();setHint();
 }
 function syncCareSelection(){
@@ -7579,7 +7595,7 @@ function updateSocial(dt){
     else if(a.phase==='miss'){a.hitT+=dt;if(a.hitT>1.5){G.social=null;hideSocialHands();}}
   }else if(a.kind==='hugRelease'){if(a.t>1.1){G.social=null;hideSocialHands();}}
   else if(a.kind==='groom'){if(a.t>1.1){G.social=null;hideSocialHands();}}
-  else if(a.t>3.8){G.social=null;hideSocialHands();}
+  else if(a.t>(a.kind==='flower'?flower.LENGTH:3.8)){G.social=null;hideSocialHands();}
 }
 
 // Player gestures: a recognisable upright thumb / crossed fingertips, not floating icons.
@@ -7877,7 +7893,7 @@ canvas.addEventListener('pointerdown', e => {
     if(G.hug){hugPointer=e.pointerId;canvas.setPointerCapture(e.pointerId);e.preventDefault();}
     return;
   }
-  if(G.mode==='care'&&['teddy','love','thumb','five'].includes(G.care)){
+  if(G.mode==='care'&&['teddy','love','thumb','five','flower'].includes(G.care)){
     if(e.button===0&&e.isPrimary&&!G.hug)careTap={id:e.pointerId,x:e.clientX,y:e.clientY,kind:G.care};
     return;
   }
@@ -8028,7 +8044,7 @@ canvas.addEventListener('pointerup', pointerEnd);
 canvas.addEventListener('pointercancel',pointerEnd);
 canvas.addEventListener('lostpointercapture',e=>{if(G.ptr&&G.ptr.id===e.pointerId)cancelPointer();});
 addEventListener('blur',()=>{cancelPointer();endHug();stopSocial();clearAttacks();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelPointer();endHug();stopSocial();clearAttacks();}else{lastT=performance.now();fit();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelPointer();endHug();stopSocial();clearAttacks();flower.hide();}else{lastT=performance.now();fit();}});
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ================= UI ================= */
@@ -8046,6 +8062,7 @@ const HINTS = {
   clap:'누르는 박자대로 짝, 짝 · 화면을 눌러도 박수',
   five:'손을 내밀면 잠깐 기다린 뒤 손바닥을 톡',
   hug:'화면을 누르는 동안 안아 줘요',
+  flower:'꽃 주기를 누르면 꽃을 건네며 사과합니다',
   teddy:'곰인형',nap:'재우기',
   bandage: '다친 곳을 누르면 반창고를 붙입니다'
 };
@@ -8074,7 +8091,7 @@ $$('[data-care]').forEach(b => {
   const k = b.dataset.care;
   if(k==='nap'){b.addEventListener('click',()=>Nap.start());return;}
   if(k==='teddy'){b.addEventListener('click',()=>Teddy.toggle());return;}
-  if(['love','thumb','clap','five'].includes(k)){b.addEventListener('click',()=>{SFX.unlock();startSocial(k);});return;}
+  if(['love','thumb','clap','five','flower'].includes(k)){b.addEventListener('click',()=>{SFX.unlock();startSocial(k);});return;}
   b.addEventListener('click', () => {
     SFX.unlock();
     if(k==='hug'&&G.care==='hug'&&(G.hug||hugLineActive()))return;
@@ -8086,7 +8103,7 @@ $$('[data-care]').forEach(b => {
 });
 $('#careTalk').addEventListener('click',()=>{SFX.unlock();careSay('comfort',true);});
 function updateCareButtons(force) {}
-function openModal(id){$(id).hidden=false;cancelPointer();endHug();stopSocial();clearAttacks();}
+function openModal(id){$(id).hidden=false;cancelPointer();endHug();stopSocial();clearAttacks();flower.hide();}
 $$('.modal:not(#lookModal)').forEach(m => m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.hidden = true; }));
 addEventListener('keydown', e => { if (e.key === 'Escape') $$('.modal').forEach(m => { if (m.id !== 'lookModal') m.hidden = true; }); });
 $('#settingsBtn').addEventListener('click', () => {
@@ -8390,6 +8407,8 @@ function updateVillain(v, dt) {
   const mood = moodOf(v),cf=careIsAwkward(v)?careFace(v):null;
   if(cf && window.__teddy?.active(v))Teddy.face(cf);
   if(cf && G.care==='nap' && Nap.active(v))Nap.expression(cf);
+  if(cf && v===G.v)flower.face(cf);
+  const aside=!cf && v===G.v ? flower.left : 0;   // 눈을 돌린 채로 손보기로 넘어오면 고개가 튀지 않고 돌아온다
   // 상태별 루트
   const R = v.root;
   let lean = 0, armMode = mood === 'smug' ? (v.crossArms ? 'cross' : 'hips') : mood === 'fluster' ? 'guard' : mood === 'beg' ? 'pray' : mood === 'cry' ? 'wipe' : 'hug';
@@ -8541,6 +8560,7 @@ a.hand.rotation.set(0, c.hy, 0);
   else if (mood === 'hug') { tx = 0.35; tz = 0.3; }
   if (v.petT > 0) { v.petT -= dt; tz += -v.petX * 0.25; tx += 0.15; }
   if(cf){tx=cf.x;ty=cf.y;tz=cf.z;}
+  if(aside){const l=flower.last;tx=lerp(tx,l.x,aside);ty=lerp(ty,l.y,aside);tz=lerp(tz,l.z,aside);}
   if (softToy.glance && !v.dizzy && !v.ouch && v.state==='stand') {
     tx = lerp(tx, .165 + .16*softToy.vertical, softToy.glance);
     ty = lerp(ty, .095 + .22*softToy.side, softToy.glance);
@@ -8598,6 +8618,7 @@ a.hand.rotation.set(0, c.hy, 0);
     else if (mood === 'fluster') { px = Math.sin(T * 13) * 0.01; ps = 0.72; }
     else if (mood === 'beg') { py = 0.012; ps = 1.15; }
     if(cf){px=cf.px;py=cf.py;ps=1;}
+    if(aside){px=lerp(px,flower.last.px,aside);py=lerp(py,flower.last.py,aside);}
     if (v.ouch > 0) ps = 0.6;
     if (softToy.glance && !v.dizzy && !v.ouch) {
       px = lerp(px, .015 + .018*softToy.side, softToy.glance);
@@ -8894,7 +8915,7 @@ function step(dt) {
   }
   drainAttackQueue();updateIdleTool(dt);
 
-  updateCareHands(dt);
+  updateCareHands(dt);flower.update(dt);
   if(window.__teddy?.active(G.v))Teddy.pose(G.v);
   updateParticles(simDt, G);
   updateFlashes(dt);
@@ -13958,6 +13979,11 @@ if (marshmallowButton) {
     body.tools-grid #careTools .care-strip, body.tools-grid #hitTools:not([hidden]) { grid-template-columns:repeat(10,minmax(0,1fr))!important }
     body.tools-grid #careTools .care-strip>.tool, body.tools-grid #hitTools .tool { grid-column:span 2 }
     body.tools-grid #hitTools .tool:nth-child(6) { grid-column:2 / span 2 }
+    /* 돌보기는 열한 가지. 윗줄에 여섯, 아랫줄에 다섯을 두어 그대로 두 줄이다. */
+    body.tools-grid #careTools .care-strip { grid-template-columns:repeat(30,minmax(0,1fr))!important }
+    body.tools-grid #careTools .care-strip>.tool { grid-column:span 6 }
+    body.tools-grid #careTools .care-strip>.tool:nth-child(-n+6) { grid-column:span 5; padding-inline:0!important }
+    @media(min-width:370px) { html:lang(ja) body.tools-grid #careTools .care-strip>.tool[data-care=hug] { font-size:clamp(9px,2.42vw,10.6px)!important; letter-spacing:-.35px; white-space:nowrap!important } }
     html:lang(ja) body #hitTools [data-tool=pan],
     html:lang(en) body #hitTools [data-tool=rope],
     html:lang(en) body #hitTools [data-tool=tissue] {
@@ -14275,6 +14301,7 @@ function ngPoseHug(v,dt){
       hand:[['짧게 톡','토닥토닥'],['누른 채 문지르기','쓰다듬기'],['얼굴을 문지르기','눈물·코피 닦기'],'체력 회복'],
       hug:['화면을 누르는 동안 안아 줘요','체력 회복'],
       love:[['버튼을 톡','손가락 하트와 사랑한다는 말'],['화면을 톡','한 번 더'],'체력 회복'],
+      flower:[['버튼을 톡','꽃을 건네며 사과하기'],['화면을 톡','한 번 더'],'체력 회복'],
       thumb:[['버튼을 톡','엄지척과 칭찬 한마디'],['화면을 톡','한 번 더'],'체력 회복'],
       clap:[['버튼을 누르는 박자대로','박수'],['화면을 톡톡','이어서 박수'],'체력 회복'],
       five:[['버튼을 톡','손 내밀기'],['캐릭터 손바닥을 톡','하이파이브'],'체력 회복'],
@@ -14285,7 +14312,7 @@ function ngPoseHug(v,dt){
 
 
   const hitOrder=['hand','rope','brick','hammer','pan','bat','chair','tissue','toy'];
-  const careOrder=['hand','hug','teddy','nap','love','thumb','clap','five','bandage','comfort'];
+  const careOrder=['hand','hug','teddy','flower','nap','love','thumb','clap','five','bandage','comfort'];
   for(const k of hitOrder){const b=$(`[data-tool="${k}"]`);if(b)$('#hitTools').append(b);}
   for(const k of careOrder){const b=$(`[data-care="${k}"]`);if(b)$('#careTools .care-strip').append(b);}
   const frames=[];
@@ -18585,6 +18612,217 @@ window.__MALANGI = {
 })();
 
 
+/* 꽃 주기. 나는 장미 한 송이를 내밀며 「미안해 너무 미안해...」라고 한다.
+   캐릭터는 말이 없다. 꽃을 위아래로 훑고, 화면(나)을 한 번 쳐다본 다음, 눈을 돌려 버린다. 꽃은 받지 않는다.
+   몸짓의 시작·끝은 다른 달래기처럼 startSocial·updateSocial이 맡고, 여기서는 꽃을 든 손과 캐릭터의 시선만 다룬다. */
+const flower = (() => {
+  const T=THREE,LINE='미안해 너무 미안해...',calm=matchMedia('(prefers-reduced-motion: reduce)');
+  // 시각(초): 꽃을 본다 → 아래로 훑는다 → 위로 훑는다 → 나를 쳐다본다 → 눈을 돌린다 → 내 손이 내려간다 → 손을 거둔다 → 끝
+  const SEE=.30,DOWN=.98,UP=1.94,LOOK=2.72,AWAY=4.10,LOWER=4.85,LEAVE=5.45,LENGTH=9.8;
+
+  /* ---- 시선 ---- */
+  const BLOOM={x:-.045,y:.20,z:0,px:.018,py:.001,open:.80,brow:.045,mouth:.014};
+  const STEM ={x:.165,y:.23,z:.01,px:.020,py:-.025,open:.66,brow:.030,mouth:.014};
+  const ME   ={x:.075,y:0,z:0,px:0,py:-.005,open:.84,brow:.004,mouth:.014};
+  const ASIDE={x:.085,y:-.50,z:-.035,px:-.024,py:-.009,open:.62,brow:0,mouth:.014};
+  const last={...ASIDE};
+  let scene=null,from=null,weight=0;
+  // 눈이 먼저 가고 고개는 조금 늦게 따라간다.
+  function toward(p,q,t,at,eye,head,lag=.07){
+    const e=ease(clamp((t-at)/eye,0,1)),h=ease(clamp((t-at-lag)/head,0,1));
+    for(const k in q)p[k]=lerp(p[k],q[k],k==='x'||k==='y'||k==='z'?h:e);
+  }
+  function face(f){
+    const a=G.social;
+    if(a?.kind==='flower'){
+      const t=a.t;
+      if(a!==scene){   // 고개가 어디를 보고 있었든 거기서부터 꽃 쪽으로 돌아온다
+        const h=G.v.headPivot.rotation,e=G.v.eyes[0].pupilG.position;
+        scene=a;from={...f,x:h.x,y:h.y,z:h.z,px:e.x,py:e.y};
+      }
+      Object.assign(last,from);
+      toward(last,BLOOM,t,SEE,.24,.36);
+      toward(last,STEM,t,DOWN,.80,.80);
+      toward(last,BLOOM,t,UP,.58,.60);
+      toward(last,ME,t,LOOK,.16,.34);
+      toward(last,ASIDE,t,AWAY,.24,.66,.13);
+      weight=1;
+    }
+    if(weight<=0)return;
+    const w=ease(weight),t=a?.kind==='flower'?a.t:-9;
+    for(const k in ASIDE)f[k]=lerp(f[k]??0,last[k],w);
+    // 시선을 크게 옮길 때는 사람처럼 그 순간에 눈을 깜빡인다.
+    f.open*=1-Math.max(carePulse(t,LOOK-.03,LOOK+.15),carePulse(t,AWAY-.03,AWAY+.17));
+  }
+
+  /* ---- 장미 ---- */
+  let rig=null,rose=null,under=null;
+  function build(){
+    rig=new T.Group();rig.name='flower';rig.visible=false;handsRoot.add(rig);
+    const holder=new T.Group();holder.userData.gripSide=1;rig.add(holder);
+    const hand=buildGripHand(.011/GRIP_SIZE);hand.scale.setScalar(GRIP_SIZE);holder.add(hand);
+    const arm=buildSleeve(holder,V3(1,-.35,0),7),cloth=arm.children[arm.children.length-1];
+    arm.position.copy(hand.userData.wrist).multiplyScalar(GRIP_SIZE);
+    // 화면 아래에서 들어오는 팔은 방바닥보다 낮은 데를 지난다. 오래 내밀고 있는 동안 바닥에 잘린 팔로 보이지 않게,
+    // 바닥에 가린 만큼을 같은 색으로 한 번 더 그린다.
+    under=new T.Mesh(cloth.geometry,cloth.material.clone());under.position.copy(cloth.position);under.renderOrder=1;
+    under.material.depthFunc=T.GreaterDepth;under.material.depthWrite=false;
+    rose=makeRose();rig.add(rose);
+    rig.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}});
+    arm.add(under);
+  }
+  // 꽃잎·꽃받침·줄기·잎을 색 있는 꼭짓점으로 한 덩어리에 모은다.
+  function makeRose(){
+    const pos=[],tint=[],index=[],c=new T.Color();
+    const sheet=(nu,nv,f)=>{
+      const base=pos.length/3;
+      for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const [x,y,z]=f(i/nu,j/nv,c);pos.push(x,y,z);tint.push(c.r,c.g,c.b);}
+      for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=base+j*(nu+1)+i,b=a+nu+1;index.push(a,a+1,b,a+1,b+1,b);}
+    };
+    const deep=col('#9c0c30'),red=col('#ec2650'),lip=col('#ff8ba1');
+    const BASE=.352;   // 꽃송이가 앉는 높이
+    // 꽃잎 한 장. 밑동은 오목하고 가운데가 불룩하며, 바깥 장일수록 가장자리가 뒤로 말린다.
+    const petal=({az,half,belly,rim,h,curl=0,drop=0,over=0,dark=1,y0=0})=>sheet(12,12,(i,v,c)=>{
+      const u=i*2-1,e=Math.abs(u),k=Math.max(0,(v-.62)/.38);
+      const w=half*(.40+.60*Math.sin(Math.min(1,v*1.3)*Math.PI/2))*(1-.12*v*v);
+      const a=az+u*w,top=h*(1-.19*Math.pow(e,2.3)+.045*Math.exp(-u*u*16));
+      let r=v<.46?lerp(.011,belly,Math.sin(v/.46*Math.PI/2)):lerp(belly,rim,ease((v-.46)/.54));
+      r+=over*u+curl*k*k*(1+.55*e);
+      const y=BASE+y0+top*v-drop*k*k*(.45+1.05*e*e);
+      const shade=ease(clamp(v*1.15,0,1));
+      c.copy(deep).lerp(red,shade).lerp(lip,Math.pow(Math.max(0,(v-.80)/.20),1.6)*.62+.10*Math.pow(e,3)*v).multiplyScalar(dark);
+      return [Math.cos(a)*r,y,Math.sin(a)*r];
+    });
+    // 한가운데: 한 장이 돌돌 말린 봉오리
+    sheet(56,6,(s,v,c)=>{
+      const a=s*Math.PI*2*2.6,r=(.0045+.0225*s)*(.72+.28*Math.sin(v*Math.PI*.5))*(1-.12*v),y=BASE+(.124-.010*s+.005*Math.sin(a*1.5))*v;
+      c.copy(deep).lerp(red,.25+.65*v).lerp(lip,Math.pow(v,7)*.60);
+      return [Math.cos(a)*r,y,Math.sin(a)*r];
+    });
+    const ring=(n,at,o)=>{for(let i=0;i<n;i++)petal({az:at+i/n*Math.PI*2+.10*Math.sin(i*4.7+n),...o,h:o.h*(1+.035*Math.sin(i*2.9+at)),curl:(o.curl||0)*(1+.25*Math.sin(i*3.7+at*2))});};
+    ring(3,.3,{half:1.25,belly:.038,rim:.031,h:.128,over:.0045,dark:.94});
+    ring(4,1.1,{half:.98,belly:.053,rim:.048,h:.126,over:.0055,curl:.005,drop:.003});
+    ring(5,.2,{half:.82,belly:.066,rim:.064,h:.117,over:.006,curl:.014,drop:.009});
+    ring(5,.8,{half:.80,belly:.075,rim:.078,h:.099,over:.006,curl:.024,drop:.021,y0:-.002});
+
+    const stem=col('#2f8f55'),young=col('#69c26e'),leaf=col('#2d9a59'),vein=col('#86da90'),dark=col('#1c6b45');
+    // 줄기: 살짝 휘어 있고 꽃받침 쪽이 굵다.
+    const bend=y=>[.010*Math.sin(y*7.2)+.004,.008*Math.cos(y*5.6)-.008];
+    const [bx,bz]=bend(BASE);
+    sheet(10,34,(i,v,c)=>{
+      const y=lerp(-.165,BASE+.006,v),a=i*Math.PI*2,r=.0088+.0012*Math.sin(v*21)+.006*Math.pow(v,16),[x,z]=bend(y);
+      c.copy(stem).lerp(young,.25+.35*v);
+      return [x-bx+Math.cos(a)*r,y,z-bz+Math.sin(a)*r];
+    });
+    // 꽃받침: 동그란 밑동과 뒤로 젖혀진 다섯 갈래
+    sheet(14,8,(i,v,c)=>{const a=i*Math.PI*2,p=v*Math.PI;c.copy(stem).lerp(young,.35);return [Math.sin(p)*.021*Math.cos(a),BASE+.004-Math.cos(p)*.019,Math.sin(p)*.021*Math.sin(a)];});
+    for(let n=0;n<5;n++){
+      const az=n/5*Math.PI*2+.55;
+      sheet(4,12,(i,v,c)=>{
+        const u=i*2-1,w=.0165*Math.pow(1-v,.75)*(1+.5*Math.sin(v*Math.PI)),r=.014+.074*Math.sin(v*1.35),y=BASE+.008+.026*v-.066*v*v*(1+.25*Math.sin(n*2.1)),s=u*w;
+        c.copy(young).lerp(stem,.35+.4*Math.abs(u));
+        return [Math.cos(az)*r-Math.sin(az)*s,y-.004*Math.abs(u),Math.sin(az)*r+Math.cos(az)*s];
+      });
+    }
+    // 가시
+    for(const [y,a] of [[.075,.6],[.135,3.5],[.215,1.7],[.290,5.2],[-.105,2.4]])sheet(7,1,(i,v,c)=>{
+      const [x,z]=bend(y),q=i*Math.PI*2,r=.0062*(1-v),o=.006+.019*v;
+      c.copy(young).lerp(col('#b3543f'),.35+.65*v);
+      const n=[Math.cos(a),Math.sin(a)];
+      return [x-bx+n[0]*o-n[1]*Math.cos(q)*r,y+Math.sin(q)*r*1.5-.004*v,z-bz+n[1]*o+n[0]*Math.cos(q)*r];
+    });
+    // 잎: 톱니 가장자리, 가운데가 접힌 잎맥, 끝으로 갈수록 처진다.
+    const blade=(from,az,up,len,wide,droop,roll)=>{
+      const d=V3(Math.cos(az)*Math.cos(up),Math.sin(up),Math.sin(az)*Math.cos(up)),side=V3(-Math.sin(az),0,Math.cos(az)),n=side.clone().cross(d);
+      if(n.y<0)n.negate();
+      // 잎 넓적한 면이 보이게 잎자루를 축으로 돌려 준다.
+      const s0=side.clone();side.multiplyScalar(Math.cos(roll)).addScaledVector(n,Math.sin(roll));n.multiplyScalar(Math.cos(roll)).addScaledVector(s0,-Math.sin(roll));
+      sheet(10,26,(i,v,c)=>{
+        const u=i*2-1,e=Math.abs(u),saw=(v*11)%1;
+        const w=wide*Math.pow(Math.sin(Math.PI*Math.pow(v,.72)),.85)*(1-.13*e*saw)*(v<.02?0:1);
+        const p=from.clone().addScaledVector(d,len*v).addScaledVector(side,u*w).addScaledVector(n,.30*e*w-droop*v*v+.004*Math.sin(v*17+e*3)*e);
+        p.y-=droop*.7*v*v;
+        c.copy(leaf).lerp(dark,.30*e+.18*Math.max(0,Math.sin((v*11-e*2.2)*Math.PI*2))).lerp(vein,e<.12?.75:0);
+        return [p.x,p.y,p.z];
+      });
+    };
+    // 잎자루 하나에 세 장씩, 두 군데
+    const spray=(y,az,up,size,roll)=>{
+      const [x,z]=bend(y),o=V3(x-bx,y,z-bz),d=V3(Math.cos(az)*Math.cos(up),Math.sin(up),Math.sin(az)*Math.cos(up)),tip=o.clone().addScaledVector(d,.052*size);
+      sheet(6,5,(i,v,c)=>{
+        const a=i*Math.PI*2,p=o.clone().lerp(tip,v),s=V3(-Math.sin(az),0,Math.cos(az)),n=s.clone().cross(d),r=.0042-.001*v;
+        c.copy(young).lerp(stem,.4);p.addScaledVector(s,Math.cos(a)*r).addScaledVector(n,Math.sin(a)*r);return [p.x,p.y,p.z];
+      });
+      blade(tip,az,up*.62,.138*size,.047*size,.030,roll);
+      const half=o.clone().lerp(tip,.55),flat=Math.cos(az);
+      // 곁잎 두 장은 잎자루 위아래로 벌어진다.
+      blade(half,az+flat*.35,up+.95,.088*size,.033*size,.012,roll);
+      blade(half,az-flat*.35,up-1.05,.088*size,.033*size,.020,roll);
+    };
+    spray(.150,-.25,.52,1.0,1.05);
+    spray(.238,3.35,.66,.84,-1.05);
+
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+    g.setIndex(index);g.computeVertexNormals();
+    const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:0,side:T.DoubleSide});
+    return mesh(g,m,null);
+  }
+
+  /* ---- 꽃을 든 내 손 ---- */
+  let owner=null,lift=0,shown=false,warm=false,sink=0,plead=0,swing=0,swingV=0,nod=0,nodV=0;
+  const at=V3(),was=V3(),want=V3();
+  function hide(){lift=sink=plead=0;shown=false;swing=swingV=nod=nodV=0;if(rig)rig.visible=false;}
+  function reach(v){
+    // 고개가 움직여도 내 손은 따라 움직이지 않게, 똑바로 선 머리 자리를 기준으로 잡는다.
+    v.headPivot.getWorldPosition(want);
+    const L=v.look,z=.62;
+    want.add(V3(.375+.16*(L.headW-1),v.headStandY()-.60,z));
+    const room=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.aspect*(camera.position.z-want.z)-.115;
+    want.x=Math.min(want.x,Math.max(.2,room));
+    return want;
+  }
+  function update(dt){
+    const v=G.v,a=G.social,live=!!v&&a?.kind==='flower';
+    if(v!==owner){owner=v;weight=0;scene=null;hide();}
+    if(!v)return;
+    if(!live&&weight>0)weight=Math.max(0,weight-dt/(scene&&scene.t>=LENGTH?1.4:.32));
+    if(shown&&!rig.visible)hide();   // 편집 화면이나 말랑이가 손을 전부 치웠다
+    // 꽃잎 색을 칠하는 셰이더는 이 꽃만 쓴다. 꽃을 내미는 순간 화면이 멈칫하지 않게,
+    // 돌보기를 열고 가만히 있을 때 점보다 작게 한 번 그려서 미리 만들어 둔다.
+    if(warm){warm=false;rig.scale.setScalar(1);rig.visible=false;}
+    if(!rig&&!live&&G.mode==='care'&&v.careAge>.6){build();warm=true;rig.position.set(0,1,.4);rig.scale.setScalar(1e-4);rig.visible=true;return;}
+    const out=live&&a.t<LEAVE;
+    if(!out&&lift<=0){if(shown)hide();return;}
+    if(!rig)build();
+    if(live&&a.t>=LEAVE&&a.t-dt<LEAVE)SFX.leaf(.3,.6);
+    // 다른 단추를 누르면 얼른 거두고, 눈을 돌린 뒤에는 천천히 내린다.
+    lift=clamp(lift+(out?dt/.78:-dt/(live?1.35:.26)),0,1);
+    if(lift<=0){hide();return;}
+    const t=live?a.t:0,e=ease(lift),time=calm.matches?0:G.time;
+    reach(v);
+    // 「너무 미안해」 할 때 한 번 더 내민다.
+    plead=damp(plead,careWindow(t,1.30,1.65,2.35,2.9),14,dt);
+    // 눈을 돌리고 나면 팔에서 힘이 빠지며 꽃이 먼저 내려간다.
+    sink=Math.max(live?ease(clamp((t-LOWER)/1.05,0,1)):0,sink-dt*3.2);
+    want.z-=.055*plead;want.y+=.014*plead-.15*sink+.004*Math.sin(time*2.3);want.x+=.003*Math.sin(time*1.7+1);
+    at.copy(camRest(1,-1.05)).lerp(want,e);
+    if(!shown){was.copy(at);shown=true;}
+    // 손이 움직이다 멈추면 꽃이 한 박자 늦게 흔들린다.
+    const vx=(at.x-was.x)/Math.max(dt,1/240),vy=(at.y-was.y)/Math.max(dt,1/240);was.copy(at);
+    for(let left=Math.min(dt,.05);left>1e-6;){
+      const h=Math.min(left,1/120);left-=h;
+      swingV+=(-95*(swing-clamp(vx*.10,-.2,.2))-7.5*swingV)*h;swing+=swingV*h;
+      nodV+=(-95*(nod-clamp(-vy*.09,-.24,.24))-7.5*nodV)*h;nod+=nodV*h;
+    }
+    rig.position.copy(at);
+    rig.rotation.set(.24+nod-.22*sink,0,.20+swing+.30*sink+.012*Math.sin(time*2.9));
+    rig.visible=true;under.visible=at.y>.05;
+  }
+  return {LINE,LENGTH,face,update,hide,last,get left(){return ease(weight);},get rig(){return rig;}};
+})();
+
 /* 말다툼. 고무 칼로 찌르거나 비비면 내가 「니가 너무 싫어」라고 하고, 캐릭터가 울면서 「나도 니가 너무 싫어」로 받아친다.
    칼은 가짜라 아프지 않다. 우는 건 말 때문이라서 체력·상처·기록에는 손대지 않는다.
    sad: 울먹이는 정도, stare: 칼에서 눈을 떼고 나를 보는 정도, hitch: 흐느낄 때 들썩이는 정도 (전부 0~1). */
@@ -18711,7 +18949,7 @@ const quarrel = (() => {
     // 고개가 기울어도 눈물은 아래로 흐른다.
     o.copy(down).applyQuaternion(q.clone().invert());flow.lerp(o,1-Math.exp(-10*dt)).normalize();
     const fast=G.time<speaking;
-    const wipe=v._wipeV2&&v._wipeV2.t>.25?v._wipeV2.side:-1;
+    const wipe=G.mode==='hit'&&v._wipeV2&&v._wipeV2.t>.25?v._wipeV2.side:-1;   // 돌보기에서는 훔치던 손이 멈춰 있다
     for(const k of tracks){
       // 캐릭터가 제 눈물을 훔치거나, 돌보기에서 내가 닦아 주면 그 줄기는 금방 마른다.
       const wiped=wipe===k.i||v.tearClear>0;
@@ -20086,6 +20324,7 @@ const Nap=(()=>{
     const turn=on*(.64+.15*cover+.044*strain+.52*recline+.08*shock+.11*S(1.18,1.58,d));
     const nod=on*(.10+.14*cover+.03*strain-.075*flinch-.105*recline-.31*shock+.15*S(1.01,1.54,d))+.049*wobble;
     v.headPivot.quaternion.setFromEuler(new T.Euler(nod,turn,.028*on-.05*shock,'YXZ'));
+    if(flower.left)v.headPivot.quaternion.slerp(new T.Quaternion().setFromEuler(new T.Euler(flower.last.x,flower.last.y,flower.last.z)),flower.left);   // 꽃을 외면하고 있었으면 거기서부터 돌아온다
     const stretch=.144*pulse(.01,.09,.114,.25,d)-.048*pulse(.21,.28,.30,.42,d);
     v.head.scale.set(1-.39*stretch,1+stretch,1-.39*stretch);
     if(v.look.hairFlip&&recline>0){   // 위쪽으로 온 꽁지는 허공에 뜨지 않고 목과 어깨로 처진다
