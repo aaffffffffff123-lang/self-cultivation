@@ -3138,9 +3138,9 @@ const room = new THREE.Group(); scene.add(room);
       g.strokeStyle = 'rgba(46,56,96,.50)'; g.lineWidth = 4; path(i * S, j * S); g.stroke();      // 이음매
     }
   }
-  ft.t.wrapS = ft.t.wrapT = THREE.RepeatWrapping; ft.t.repeat.set(28 / 1.92, 20 / 1.92);
-  const floor = mesh(new THREE.PlaneGeometry(28, 20), mat('#ffffff', { map: ft.t, roughness: 0.8 }), room);
-  floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
+  ft.t.wrapS = ft.t.wrapT = THREE.RepeatWrapping; ft.t.repeat.set(28 / 1.92, 29.6 / 1.92);
+  const floor = mesh(new THREE.PlaneGeometry(28, 29.6), mat('#ffffff', { map: ft.t, roughness: 0.8 }), room);   // 뒤 끝은 그대로, 앞으로만 1.92 의 5배
+  floor.rotation.x = -Math.PI / 2; floor.position.z = 4.8; floor.castShadow = false;
   // 벽: 위는 하늘 벽지, 허리 아래는 크림 벽지. 경계는 아래 노란 띠가 덮는다.
   const WSPLIT = 1.18;
   const wallTex = draw => { const t = canvasTex(256, 256); draw(t.g); t.t.needsUpdate = true; t.t.wrapS = t.t.wrapT = THREE.RepeatWrapping; return t.t; };
@@ -8954,7 +8954,7 @@ function updateCamera(dt) {
   off.x = damp(off.x, want.x, follow, dt); off.y = damp(off.y, want.y, follow, dt); off.z = damp(off.z, want.z, follow, dt);
   camera.position.set(camBase.x+off.x+kd.x*kick+(Math.random()-.5)*sh,camBase.y+off.y+kd.y*kick+(Math.random()-.5)*sh,camBase.z+off.z-G.camDist*push);
   // A short landscape screen can put the camera below the play mat.
-  if(G.mode==='care'&&innerWidth>innerHeight&&camera.position.y<.64)camera.position.y=.64;
+  if(innerWidth>innerHeight&&camera.position.y<.64)camera.position.y=.64;
   camera.lookAt(G.camTarget.x + off.x + (Math.random() - 0.5) * sh, G.camTarget.y + off.y + (Math.random() - 0.5) * sh, 0);
   camera.updateMatrixWorld();
   softToy.update(dt);
