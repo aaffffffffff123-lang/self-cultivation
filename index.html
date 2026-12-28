@@ -1197,7 +1197,7 @@ body.look-editing #mlHeading,body.look-editing #mlHint,body.ng-intro #mlHeading,
 </style>
 
 <style>.game-language{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:0}.game-language select{padding:6px 8px;border:1px solid currentColor;border-radius:8px;background:#fff;color:#24201e;font:inherit;cursor:pointer}html:lang(zh) body,html:lang(ja) body{word-break:normal}.ng-intro-card .game-language{display:flex;justify-content:flex-end;margin:0 0 12px}#settingsModal .game-language{justify-content:space-between}.ng-intro-card,.look-sheet{overflow-wrap:break-word}html:lang(en) .ng-intro-card :is(#ngGameTitle,#ngTitleHeading){font-size:clamp(30px,9vw,52px)}html:lang(en) .mode{font-size:clamp(10px,2.4vw,15px);white-space:normal}html:lang(ja) .ng-privacy,html:lang(zh) .ng-privacy{word-break:normal}</style>
-<script src="messages.js?v=10"></script>
+<script src="messages.js?v=11"></script>
 <script src="locale.js" data-game="self-cultivation"></script>
 <style>
 /* Allow translated labels to fit the existing controls on narrow screens. */
@@ -1992,6 +1992,26 @@ const SFX = (() => {
       const o = out(pan, 0.1); burst(o, t, { dur: 0.05, peak: 0.08, type: 'highpass', f: 2500 });
       t += d + R(0.03, 0.07);
     }
+  };
+
+  // 울면서 하는 말. 음절마다 목이 떨리고, 중간에 숨이 한 번 턱 막히고, 끝을 길게 끌다가 훌쩍인다.
+  // 한국어 화면에서는 글자의 모음을 따라 소리 낸다. [길이, 음높이, 끝 음 변화, 뒤에 쉬는 시간]
+  const SOB_SCORE = [[.105, 1.27, .02, 0], [.15, 1.36, .07, .14], [.095, 1.42, 0, 0], [.10, 1.36, -.04, .025], [.12, 1.35, .02, 0], [.15, 1.47, .05, .05], [.13, 1.62, -.04, 0], [.46, 1.43, -.30, 0]];
+  const SOB_VOWEL = { a: [730, 1090], v: [600, 1000], o: [440, 830], u: [300, 870], z: [350, 1250], i: [270, 2290], e: [530, 1840] };
+  S.sobTalk = (text, { pitch = 170, pan = 0 } = {}) => {
+    if (!ctx) return;
+    const spoken = GameLocale.language === 'ko' ? Array.from(text.normalize('NFC')).map(c => c.charCodeAt(0) - 0xac00).filter(n => n >= 0 && n < 11172)
+      .map(n => SOB_VOWEL[bearKorean[Math.floor(n / 28) % 21].slice(-1)]) : [];
+    let t = ctx.currentTime + 0.01;
+    SOB_SCORE.forEach(([dur, up, bend, rest], i) => {
+      const last = i === SOB_SCORE.length - 1;
+      voice(t, { pitch: pitch * up * R(0.97, 1.03), dur, peak: last ? 0.2 : 0.17, vowel: spoken[i] || null, bend, pan, rough: last ? 0.62 : 0.5 });
+      t += dur + R(0.012, 0.022);
+      if (rest > 0.1) burst(out(pan, 0.1), t + 0.03, { dur: 0.05, peak: 0.08, type: 'highpass', f: 2500 });
+      t += rest;
+    });
+    burst(out(pan, 0.08), t + 0.18, { dur: 0.36, a: 0.07, peak: 0.12, f: 1900, f1: 4200, q: 1.1 });
+    burst(out(pan, 0.08), t + 0.43, { dur: 0.22, a: 0.02, peak: 0.08, f: 3000, f1: 1700, q: 1.3 });
   };
 
   S.whoosh = (pan = 0, big = false) => {
@@ -4119,6 +4139,7 @@ ntag.renderOrder = 2;
       const pupilG = new THREE.Group(); g.add(pupilG);
       const pupil = mesh(new THREE.SphereGeometry(0.031, 16, 10), mat('#1b1b25', { roughness: 0.15 }), pupilG, false); pupil.scale.z = 0.35; pupil.position.z = 0.03;
       const shine = mesh(new THREE.SphereGeometry(0.009, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), pupilG, false); shine.position.set(0.012, 0.012, 0.042);
+      const gloss = mesh(new THREE.SphereGeometry(0.0068, 8, 6), shine.material, pupilG, false); gloss.position.set(-0.0125, -0.0125, 0.0405); gloss.visible = false;   // 울먹일 때만 보인다
       const lidMat = mat(L.skin, { roughness: 0.5 });
       const lidU = mesh(lidCap(0.07), lidMat, g, false); lidU.scale.set(1, 1.08, 0.6);
       const lidL = mesh(lidCap(0.068), lidMat, g, false); lidL.scale.set(1, 1.08, 0.58); lidL.rotation.z = Math.PI;
@@ -4126,7 +4147,7 @@ ntag.renderOrder = 2;
       const browM = mesh(capsuleGeo(0.013 * L.brow, 0.075), mat(L.hair, { roughness: 0.8 }), brow, false); browM.rotation.z = Math.PI / 2; browM.scale.z = 0.6;
       brow.userData.inner = browM;
       anchorAt(brow, dirN(s * 0.33, 0.35, 0.88), -0.004);
-      this.eyes.push({ g, white, shine, pupilG, pupil, lidU, lidL, lidMat, brow, s, swell: 0, d });
+      this.eyes.push({ g, white, shine, gloss, pupilG, pupil, lidU, lidL, lidMat, brow, s, swell: 0, d });
     }
     // 코
     this.noseG = new THREE.Group(); H.add(this.noseG); anchorAt(this.noseG, dirN(0, -0.1, 1), -0.03);
@@ -4492,7 +4513,7 @@ ntag.renderOrder = 2;
       g.restore();
     }
     // 눈물 줄기
-    if (this.tear > 0.02) {
+    if (this.tear > 0.02 && !this._slowTears) {
       for (const s of [-1, 1]) {
         const [x0, y0] = F(s * this.look.eyeGap, this.look.eyeY-.12);
         const w = 6 + this.tear * 22;
@@ -8344,7 +8365,8 @@ const ARM_POSES = {
   limp: { sx: -0.05, sz: 0.1, ex: -0.15, ez: 0.05 },
   soft: { sx: -0.35, sz: 0.05, ex: -0.9, ez: 0.55 },
   hug: { sx: -0.95, sz: 0.18, ex: -0.55, ez: 0.25 },
-  cross: { sx: -0.5, sz: 0.1, ex: -1.6, ez: 1.0 }
+  cross: { sx: -0.5, sz: 0.1, ex: -1.6, ez: 1.0 },
+  stiff: { sx: 0.13, sz: 0.17, ex: -0.10, ez: 0 }
 };
 function updateVillain(v, dt) {
   v.stateT+=dt;v.animTime+=dt;v.hitAge+=dt;v.guardHold=Math.max(0,v.guardHold-dt);
@@ -8372,6 +8394,8 @@ function updateVillain(v, dt) {
   const R = v.root;
   let lean = 0, armMode = mood === 'smug' ? (v.crossArms ? 'cross' : 'hips') : mood === 'fluster' ? 'guard' : mood === 'beg' ? 'pray' : mood === 'cry' ? 'wipe' : 'hug';
   if(cf)armMode='limp';
+  // 말다툼으로 울 때는 두 팔을 뻣뻣하게 내리고 선다. 빌거나 눈물을 훔치던 손은 그대로 둔다.
+  if(v===G.v && !cf && v.state==='stand' && v.ouch<=0 && v.guardHold<=0 && quarrel.sad>.3 && (mood==='smug'||mood==='fluster'))armMode='stiff';
   let flail = 0, walk = 0;
   if (v.state === 'enter') {
     const u = clamp(v.stateT / 1.4, 0, 1);
@@ -8453,7 +8477,7 @@ function updateVillain(v, dt) {
   v.body.position.x=(v.slx||0)*.08+v.recoil.x;
   // Torso dip, not root translation: shoes remain on the floor during a hammer hit.
   const downDip=v.hitType==='hammer' && v.ouch>0 ? .043*Math.min(v.hitPower,2)*Math.exp(-v.hitAge*7):0;
-  v.torso.position.y=.5-downDip;
+  v.torso.position.y=.5-downDip+(v===G.v&&v.state==='stand'&&!cf ? .014*quarrel.hitch : 0);
   const breathe=Math.sin(T*2.1)*.012*(v.ouch>0?.12:1);
   v.torso.scale.set(1 + breathe * 0.4, 1 + breathe, 1 + breathe * 0.4);
   walk=Math.max(walk,Math.min(1,(v.stagger||0)*2));
@@ -8480,6 +8504,7 @@ function updateVillain(v, dt) {
       ex += Math.sin(T * 47 + a.s) * 0.12 * k - 0.25 * k;
     }
     if (armMode === 'wipe') { sx += Math.sin(T * 9 + a.s) * 0.08; }
+    if (armMode === 'stiff') { sz += Math.sin(T * 37 + a.s) * 0.012 + 0.07 * quarrel.hitch; sx += Math.sin(T * 31 + a.s * 2) * 0.012; }
     const c = a.cur, k = flail ? 20 : 9;
     c.sx = damp(c.sx, sx, k, dt); c.sz = damp(c.sz, sz, k, dt); c.ex = damp(c.ex, ex, k, dt); c.ez = damp(c.ez, ez, k, dt);
     a.sh.rotation.set(c.sx, 0, a.s * c.sz);
@@ -8528,6 +8553,14 @@ a.hand.rotation.set(0, c.hy, 0);
     ty = lerp(ty, -.17*k, d*.7);
     tz = lerp(tz, .05*k, d*.5) + Math.sin(T*33)*.013*d;
   }
+  // 「니가 너무 싫어」를 듣고 울 때: 칼에서 눈을 떼고 나를 똑바로 본다. 흐느낄 때마다 턱이 들썩인다.
+  const weep = v === G.v && !cf && !v.dizzy && v.ouch <= 0 ? quarrel.sad * (1 - softToy.dread) : 0, facing = weep * quarrel.stare;
+  const skinC = col(v.look.skin), rosy = weep * Math.min(1, Math.pow((skinC.r*.21 + skinC.g*.72 + skinC.b*.07)/.55, .6));   // 벌게지는 정도. 어두운 피부에서는 옅게.
+  if (weep && v.state === 'stand') {
+    tx = lerp(tx, .075, facing) - .055*quarrel.hitch*weep;
+    ty = lerp(ty, 0, facing);
+    tz = lerp(tz, .03*Math.sin(T*1.1), facing) + Math.sin(T*31)*.005*weep;
+  }
   v.headPivot.rotation.set(tx + S.hx + idle * 0.3, ty + S.hy, tz + S.hz + idle);
   const sq = S.sq;
   v.head.scale.set(1 - sq * 0.35, 1 + sq, 1 - sq * 0.35);
@@ -8543,6 +8576,7 @@ a.hand.rotation.set(0, c.hy, 0);
   if (v.state === 'grabbed' || v.state === 'air') open = 1;
   if (v.state === 'down') open = v.stateT < 1.5 ? 0.2 : 0.7;
   if (softToy.dread && v === G.v && v.state !== 'down') open = lerp(open, 1, softToy.dread);
+  if (weep) open = lerp(open, lerp(.84, .69, facing), weep);
   open *= 1 - Math.max(blinking, Math.min(1, v.eyeShut * 3));
   v.dizzy = Math.max(0, v.dizzy - dt);
   v.stars.visible = v.dizzy > 0;
@@ -8555,6 +8589,9 @@ a.hand.rotation.set(0, c.hy, 0);
     const lidS = 1 + sw * 0.16;
     e.lidU.scale.set(lidS, 1.08 * lidS, 0.6 * (1 + sw * 0.3));
     e.lidMat.color.copy(col(v.look.skin)).lerp(col('#7b3f8f'), sw * 0.75);
+    e.gloss.visible = weep > .05 && e.shine.visible;
+    e.shine.scale.setScalar(1 + .3*weep);
+    if (weep) { e.lidMat.color.lerp(col('#ff6f76'), .24*rosy); e.gloss.scale.setScalar(weep*(1 + .22*Math.sin(T*7 + e.s))); }
     let px = 0, py = 0, ps = 1;
     if (v.dizzy > 0) { px = Math.cos(T * 9 + e.s) * 0.022; py = Math.sin(T * 9 + e.s) * 0.022; }
     else if (mood === 'smug') { px = 0.018 * Math.sin(T * 0.5 + 1); py = 0.004; }
@@ -8571,6 +8608,10 @@ a.hand.rotation.set(0, c.hy, 0);
       px = lerp(px, .014*softToy.knifeSide, softToy.dread*.85);
       py = lerp(py, -.006, softToy.dread);
     }
+    if (weep) {
+      px = lerp(px, 0, facing); py = lerp(py, -.005, facing);
+      ps = lerp(ps, 1.12 + .035*Math.sin(T*8.3), weep);   // 눈물이 고여 눈동자가 일렁인다
+    }
     e.pupilG.position.set(px, py, 0);
     e.pupilG.scale.set(ps,ps,1);
     // 눈썹
@@ -8581,6 +8622,7 @@ a.hand.rotation.set(0, c.hy, 0);
     else if (mood === 'beg' || mood === 'cry' || mood === 'hug') { br = -e.s * 0.5; by = 0.012; }
     if(cf){br=e.s>0?-.10:0;by=e.s>0?cf.brow:0;if(cf.relief){br=lerp(br,-.06,cf.relief);by=lerp(by,-.004,cf.relief);}}
     if (softToy.dread && v === G.v && !cf) { br = lerp(br, -e.s*.45, softToy.dread); by = lerp(by, .032, softToy.dread); }
+    if (weep) { br = lerp(br, e.s*.5, weep); br = lerp(br, -e.s*.58, facing); by = lerp(by, -.010, weep); }
     if (v.ouch > 0) { br=e.s*(v.hitAge<.14?.52:.38);by=-.018; }
     bi.rotation.z = Math.PI / 2 - br - e.s*v.look.browTilt;
     bi.position.y = damp(bi.position.y, by, 12, dt);
@@ -8601,6 +8643,8 @@ a.hand.rotation.set(0, c.hy, 0);
   else Object.assign(TG, { open: 0.3, smile: -0.5, smirk: 0, wide: 1 }), M.shape = 'wail';
   // 칼을 보고 겁먹으면 입을 작게 벌리고 떤다.
   if (softToy.dread > .2 && v === G.v && v.ouch <= 0 && !cf) { Object.assign(TG, { open: .27 + .06*Math.sin(T*23)*softToy.dread, smile: -.55, smirk: 0, wide: .52 }); M.shape = 'o'; }
+  // 울음을 참느라 입꼬리가 처지고 입술이 떨린다.
+  if (weep > .25) { Object.assign(TG, { open: .02, smile: -.95 - .1*Math.sin(T*19), smirk: 0, wide: .74 + .075*Math.sin(T*33) }); M.shape = M.talk > 0 ? 'wail' : 'frown'; }
   if (v.petT > 0 && v.ouch<=0&&!cf) Object.assign(TG, { open: 0, smile: 0.7, smirk: 0 });
   if (v.state === 'grabbed' || v.state === 'air') Object.assign(TG, { open: 0.85, smile: -0.5, smirk: 0, wide: 1.1 });
 
@@ -8643,6 +8687,11 @@ if (v._marshmallowChew > 0 && v.ouch <= 0) {
     : mood === 'cry' ? 0.9
     : mood === 'beg' ? 0.45
     : 0;
+  // 말다툼으로 우는 동안에는 작은 방울이 줄줄 쏟아지는 대신 굵은 눈물이 한 방울씩 떨어진다(quarrel).
+  const weeping = v === G.v ? quarrel.sad : 0;
+  if (tearT > 0 && !cf) v._slowTears = false;
+  else if (weeping > .05 && !(v._tearPainted > .06)) v._slowTears = true;   // 조금 전까지 펑펑 울었으면 그 눈물 위에 이어진다
+  if (weeping > .3) tearT = Math.max(tearT, .5*weeping);
 
   v.tearClear = Math.max(0, (v.tearClear || 0) - dt);
   if (v.tearClear > 0) tearT = Math.min(tearT, v.tear);
@@ -8656,12 +8705,12 @@ if (v._marshmallowChew > 0 && v.ouch <= 0) {
   );
 
   // 얼굴 그림은 누적 변화가 충분할 때만 다시 그린다.
-  if (Math.abs(v.tear - (v._tearPainted ?? -1)) > 0.01) {
+  if (!v._slowTears && Math.abs(v.tear - (v._tearPainted ?? -1)) > 0.01) {
     v._tearPainted = v.tear;
     v.faceDirty = true;
   }
 
-  if (v.tear > 0.3) {
+  if (v.tear > 0.3 && !v._slowTears) {
     // 양쪽 눈을 합친 초당 방울 수. 눈물이 많을수록 더 자주 떨어진다.
     const rate = 10 + 18 * v.tear;
 
@@ -8709,7 +8758,7 @@ if (v._marshmallowChew > 0 && v.ouch <= 0) {
   v.noseM.scale.set(ns*(nf[0]*(1-v.noseStretch*.25)+v.noseRed*.1),ns*(nf[1]*(1-v.noseStretch*.2)+v.noseRed*.1),ns*nf[2]*(1+v.noseStretch*1.6));
   v.noseM.position.z = 0.045 + v.noseStretch * 0.05;
   v.noseRed = Math.max(0, v.noseRed - dt * 0.03);
-  v.noseMat.color.copy(col(v.look.skin)).lerp(col('#ff4b5c'), v.noseRed * 0.8);
+  v.noseMat.color.copy(col(v.look.skin)).lerp(col('#ff4b5c'), Math.max(v.noseRed * 0.8, .40*rosy));
   // 상처가 누적될수록 코·입에서 더 자주 떨어진다.
   HEAVY_WET.drip(v, dt);
   // 콧물
@@ -8855,6 +8904,7 @@ function step(dt) {
   G.shake *= Math.exp(-9 * dt);
 
 
+  quarrel.update(dt);
   updateCharacterMutter(dt);
 }
 function updateCamera(dt) {
@@ -8887,6 +8937,7 @@ function updateCamera(dt) {
   camera.lookAt(G.camTarget.x + off.x + (Math.random() - 0.5) * sh, G.camTarget.y + off.y + (Math.random() - 0.5) * sh, 0);
   camera.updateMatrixWorld();
   softToy.update(dt);
+  quarrel.draw(dt);
   window.__teddy?.placeBubble();
 }
 function frame(now) {
@@ -11586,7 +11637,7 @@ function updateHomerun(v, m, dt) {
       if(r.age>=.95)v._guardV2=null;
       return;
     }
-    if(!v._wipeV2&&v.tear>.30&&G.time-G.lastAct>1.0&&G.time>(v._nextWipeV2||0)){
+    if(!v._wipeV2&&v.tear>.30&&!quarrel.busy&&G.time-G.lastAct>1.0&&G.time>(v._nextWipeV2||0)){
       v._wipeV2={t:0,side:Math.random()<.5?0:1};v._nextWipeV2=G.time+4.0;
     }
     const w=v._wipeV2;if(!w)return;w.t+=dt;
@@ -12096,7 +12147,8 @@ if (G.tool==='brick') {
 
   const pickFrom = list => chooseDialogue(list,'player');
 
-  function say() {
+  // given: 정해진 말을 그대로 할 때(고무 칼). 욕을 고르거나 독백을 받아치지 않고, 떠 있던 말도 바로 바꾼다.
+  function say(given = '') {
     // 달래기·외모 편집·설정창에서는 욕하지 않는다.
     if (
       G.mode !== 'hit' ||
@@ -12104,14 +12156,14 @@ if (G.tool==='brick') {
       !G.v ||
       document.hidden ||
       document.querySelector('.modal:not([hidden])')
-    ) return;
+    ) return false;
 
     const now = performance.now();
     const whine = G.lastWhine;
-    const paired = !!(whine && !whine.used && G.time - whine.t < PAIR_SEC && RETORTS[whine.text]);
-    if (now < nextAt && !paired) return;
-    let line = '';
-    if (whine && !whine.used && G.time - whine.t < PAIR_SEC && RETORTS[whine.text]) {
+    const paired = !given && !!(whine && !whine.used && G.time - whine.t < PAIR_SEC && RETORTS[whine.text]);
+    if (now < nextAt && !paired && !given) return false;
+    let line = given;
+    if (paired) {
       line=RETORTS[whine.text];
       whine.used = true;
     }
@@ -12122,12 +12174,15 @@ if (G.tool==='brick') {
     const ms = Math.min(4200, Math.max(SHOW_MS, 900 + line.length * 85, 800 + enLength * 55));
     clearTimeout(timer);
     nextAt = now + ms + GAP_MS;
-    lastLine = line;rememberDialogue('player',line);
+    lastLine = line;
+    if (!given) rememberDialogue('player',line);
+    else if (!el.hidden) { el.hidden = true; void el.offsetWidth; }  // 같은 말이라도 다시 뜨는 게 보이게
     GameLocale.text(text, line);
     el.classList.toggle('long', line.length > 16 || enLength > 32);
     el.hidden = false;
     window.__SC_ROOM_UI_V1?.hideHelp();  // 같은 띠를 쓰는 안내문은 내 말이 뜨면 비킨다.
     timer = setTimeout(hide, ms);
+    return true;
   }
 
   // 실제 타격이 기록된 경우만 연결. 허공 스윙에는 말하지 않는다.
@@ -18428,6 +18483,7 @@ function settleFromMain(v) {
     if (rec && rec.cuff) rec.cuff.position.y = -.17;
   }
   if (v.snot) { v.snot.scale.setScalar(.01); v.snotT = 0; }
+  quarrel.clear();
 }
 /* how — 'fresh': 처음 들어올 때(새 왁스) · 'keep': 다른 모드에 갔다 왔을 때(왁스는 벗긴 만큼 그대로) · 'look': 말랑이 안에서 외모를 바꿨을 때 */
 function bind(v, how) {
@@ -18528,6 +18584,181 @@ window.__MALANGI = {
 };
 })();
 
+
+/* 말다툼. 고무 칼로 찌르거나 비비면 내가 「니가 너무 싫어」라고 하고, 캐릭터가 울면서 「나도 니가 너무 싫어」로 받아친다.
+   칼은 가짜라 아프지 않다. 우는 건 말 때문이라서 체력·상처·기록에는 손대지 않는다.
+   sad: 울먹이는 정도, stare: 칼에서 눈을 떼고 나를 보는 정도, hitch: 흐느낄 때 들썩이는 정도 (전부 0~1). */
+const quarrel = (() => {
+  const T=THREE,MINE='니가 너무 싫어',BACK='나도 니가 너무 싫어';
+  const WAIT=1.05;     // 내 말이 뜨고 나서 받아치기까지
+  const AGAIN=2.55;    // 받아친 뒤에도 계속 찌르거나 비비면 다시 말하기까지
+  const LINGER=3.8;    // 칼을 뗀 뒤에도 눈물이 이어지는 시간
+  const calm=matchMedia('(prefers-reduced-motion: reduce)');
+  let owner=null,left=0,since=0,sad=0,stare=0,hitch=0,hitchT=9,nextHitch=0,reply=0,next=0,speaking=0;
+
+  /* 눈물: 아래 눈꺼풀에 맺혔다가 볼을 타고 내려와 턱에서 뚝 떨어진다. 자다가 우는 장면의 눈물과 같은 색을 쓴다. */
+  const flat=c=>{const m=new T.MeshBasicMaterial({color:col(c)});m.userData.shared=true;return m;};
+  const water=flat('#57b6ec'),light=flat('#c4f6ff'),glint=flat('#f5ffff');
+  // 아래는 둥글고 위는 뾰족한 물방울 (반지름 1, 아래 끝이 y=-1).
+  const dropGeo=(()=>{
+    const p=[];
+    for(let i=16;i>=0;i--){const a=Math.PI*i/16;p.push(new T.Vector2(Math.max(1e-4,Math.sin(a)*Math.pow(Math.sin(a/2),1.6)/.765),Math.cos(a)));}
+    return new T.LatheGeometry(p,18);
+  })();
+  function makeBead(){
+    const g=new T.Group(),outer=mesh(dropGeo,water,g,false),inner=mesh(dropGeo,light,g,false),spark=mesh(partGeo.drop,glint,g,false);
+    outer.scale.set(1,1.2,1);
+    inner.scale.set(.70,.86,.70);inner.position.set(0,-.13,.44);
+    spark.scale.set(.19,.27,.14);spark.position.set(-.27,-.06,1.04);
+    return g;
+  }
+  const pool=new T.Group();pool.name='quarrel-tears';pool.visible=false;scene.add(pool);
+  const RINGS=14,SIDES=7;
+  const tracks=[-1,1].map((s,i)=>{
+    const trail=mesh(new T.TubeGeometry(new T.LineCurve3(V3(),V3(.1,0,0)),RINGS,1,SIDES,false),water,pool,false),bead=makeBead();
+    trail.frustumCulled=false;pool.add(bead);
+    // t: 이번 방울의 시각(음수면 차례를 기다리는 중), len: 줄기가 내려온 정도, wet: 줄기가 젖어 있는 정도
+    return {s,i,trail,bead,on:false,t:0,period:1,len:0,wet:0,size:1,gone:true};
+  });
+  const falling=[];
+  const GROW=.36,ROLL=.56,REACH=.86;
+  const down=V3(0,-1,0),flow=V3(0,-1,0),d=V3(),o=V3(),q=new T.Quaternion();
+  const path=Array.from({length:RINGS+1},()=>({p:V3(),n:V3()}));
+
+  function clear(v=null){
+    if(owner){owner._slowTears=false;for(const e of owner.eyes){e.gloss.visible=false;e.shine.scale.setScalar(1);}}
+    owner=v;left=since=sad=stare=hitch=reply=next=speaking=nextHitch=0;hitchT=9;
+    for(const k of tracks){k.on=false;k.gone=true;k.len=k.wet=0;}
+    pool.visible=false;
+  }
+  // 칼끝이 살에 닿았을 때, 그리고 비비는 동안 계속 불린다.
+  function poke(){
+    const v=G.v;if(!v)return;
+    if(owner!==v)clear(v);
+    if(left<=0&&sad<.05)since=0;
+    left=LINGER;
+    // 눈물을 훔치던 손은 지금 올라온 만큼에서 0.25초 동안 내린다.
+    const w=v._wipeV2;
+    if(w)w.t=Math.max(w.t,1.22-.25*Math.min(1,w.t/.23));
+    if(reply||G.time<next)return;
+    if(window.__SC_PLAYER_BUBBLE_V1?.say(MINE))reply=G.time+WAIT;
+  }
+  function answer(v){
+    if(!['stand','down'].includes(v.state)){if(G.time>reply+2)reply=0;return;}
+    // 하던 혼잣말이 아직 떠 있으면 조금 더 읽게 두었다가 끊고 받아친다.
+    if(BUB.text&&!BUB.short&&performance.now()<BUB.until){if(G.time<reply+.7)return;BUB.until=0;}
+    const sec=bubbleSeconds(BACK,2.3,'cry');
+    if(!say(BACK,sec,'cry'))return;
+    reply=0;next=G.time+AGAIN;speaking=G.time+sec;
+    v.mouth.talk=1.55;v._characterLineUntil=G.time+sec;G.lastSay=G.time;
+    SFX.sobTalk(BACK,{pitch:v.look.pitch});
+    hitchT=9;nextHitch=G.time+1.7;
+  }
+  function update(dt){
+    const v=G.v;
+    if(owner!==v)clear(v);
+    if(!v||!(left>0||sad>0||reply))return;
+    const quiet=G.mode!=='hit'||!!document.querySelector('.modal:not([hidden])');
+    if(quiet){reply=0;left=0;}
+    left=Math.max(0,left-dt);since+=dt;
+    const on=left>0;
+    sad=damp(sad,on&&since>.2?1:0,on?3.4:1.5,dt);
+    stare=damp(stare,on&&since>.62?1:0,on?6:1.8,dt);
+    if(!on&&sad<.004){sad=stare=hitch=0;}
+    if(reply&&G.time>=reply)answer(v);
+    // 흑, 흑. 숨을 들이켤 때마다 어깨와 턱이 들썩인다.
+    if(sad>.6&&on&&G.time>=nextHitch){hitchT=0;nextHitch=G.time+rnd(.75,1.5);}
+    hitchT+=dt;
+    hitch=calm.matches?0:sad*(hitchT<.09?ease(hitchT/.09):Math.exp(-(hitchT-.09)*9));
+    // 우는 동안에는 혼잣말을 하지 않는다.
+    if(reply||sad>.08)v._mutterLeft=Math.max(v._mutterLeft||0,1.6);
+  }
+
+  // 화면을 내렸다 돌아왔을 때 혼자 받아치지 않게 한다.
+  const hush=()=>{reply=0;};
+  addEventListener('blur',hush);document.addEventListener('visibilitychange',()=>{if(document.hidden)hush();});
+
+  // u: 0은 아래 눈꺼풀, 1은 턱선.
+  function cheek(v,i,u,out,P,N){
+    const e=v.eyes[i];
+    d.copy(e.d);d.y-=.13;d.addScaledVector(flow,REACH*u).normalize();
+    P.copy(v.surfacePoint(d,out));v.offsetAt(d,o);P.add(o);v.headMesh.localToWorld(P);
+    N.copy(d).applyQuaternion(q);
+    if(u<.2){o.set(e.s*.010,-.060,.040);e.g.localToWorld(o);P.lerp(o,1-ease(u/.2));}
+  }
+  function drip(P,N,k){
+    let g=falling.find(b=>!b.parent);
+    if(!g){g=makeBead();falling.push(g);}
+    const r=.0215*k.size;
+    g.rotation.set(0,0,0);g.scale.set(r*.94,r*1.16,r*.94);
+    spawn(g,P,V3(N.x*.05,-.55,.10+Math.max(0,N.z)*.10),{kind:'tear',r,life:3,spin:V3(),groundVanish:true,sound(){
+      const {x,z}=g.position;
+      paintSplat(x,z,r*1.7,'#9fd8ff',.5);SFX.drip(clamp(x,-1,1));
+      for(let i=0;i<4;i++){
+        const s=spawnDrop(V3(x,.012,z),V3(rnd(-.55,.55),rnd(.75,1.25),rnd(-.25,.5)),'tear',rnd(.0045,.0075));
+        s.groundVanish=true;
+      }
+    }});
+  }
+  // 자세가 다 정해진 뒤에 그린다.
+  function draw(dt){
+    const v=G.v;
+    // 우는 채로 돌보기로 넘어가면 눈물을 닦아 줄 때까지 계속 흘린다.
+    const crying=!!v&&(G.mode==='hit'?left>0&&sad>.42:G.mode==='care'&&v._slowTears&&v.tear>.3&&!window.__napActive?.(v));
+    if(!v||owner!==v||!v.root.visible||!(crying||tracks.some(k=>k.on||k.wet>0))){pool.visible=false;return;}
+    pool.visible=true;
+    v.root.updateMatrixWorld(true);v.headMesh.getWorldQuaternion(q);
+    // 고개가 기울어도 눈물은 아래로 흐른다.
+    o.copy(down).applyQuaternion(q.clone().invert());flow.lerp(o,1-Math.exp(-10*dt)).normalize();
+    const fast=G.time<speaking;
+    const wipe=v._wipeV2&&v._wipeV2.t>.25?v._wipeV2.side:-1;
+    for(const k of tracks){
+      // 캐릭터가 제 눈물을 훔치거나, 돌보기에서 내가 닦아 주면 그 줄기는 금방 마른다.
+      const wiped=wipe===k.i||v.tearClear>0;
+      if(k.on)k.t+=dt;
+      if(wiped||(k.on&&k.gone&&!crying))k.on=false;
+      else if(crying&&(!k.on||k.t>=k.period)){
+        // 양쪽 눈이 번갈아 떨어지게, 처음에는 오른쪽 눈을 반 박자 늦춘다.
+        k.t=k.on||k.wet>0?0:-k.i*.5;
+        k.on=true;k.gone=false;k.period=(fast?1.02:1.24)*rnd(.93,1.08);k.size=rnd(.9,1.08);
+      }
+      const live=k.on&&!k.gone&&k.t>=0,g=live?clamp(k.t/GROW,0,1):0;
+      const u=live?Math.pow(clamp((k.t-GROW)/ROLL,0,1),1.55):0;
+      if(live){k.len=Math.max(k.len,u);k.wet=damp(k.wet,1,u>0?9:2,dt);}
+      else{k.wet=damp(k.wet,0,wiped?9:crying?.35:1.1,dt);if(k.wet<.02)k.wet=k.len=0;}
+      k.bead.visible=live&&g>0;
+      if(k.bead.visible){
+        const {p,n}=path[0],r=.0215*k.size*easeOut(g);
+        cheek(v,k.i,u,.010,p,n);
+        k.bead.position.copy(p);k.bead.quaternion.copy(q);
+        k.bead.scale.set(r*(1-.10*u),r*(1+.22*Math.min(1,u*4)),r*.72);
+        if(u>=1){k.gone=true;k.bead.visible=false;drip(p,n,k);}
+      }
+      k.trail.visible=k.wet>.02&&k.len>.02;
+      if(k.trail.visible)layTrail(v,k);
+    }
+  }
+  const side=V3(),along=V3();
+  function layTrail(v,k){
+    for(let j=0;j<=RINGS;j++)cheek(v,k.i,k.len*j/RINGS,.004,path[j].p,path[j].n);
+    const a=k.trail.geometry.attributes.position;
+    for(let j=0;j<=RINGS;j++){
+      const f=j/RINGS,{p,n}=path[j];
+      along.copy(path[Math.min(RINGS,j+1)].p).sub(path[Math.max(0,j-1)].p);
+      side.crossVectors(along,n).normalize();
+      // 눈꺼풀 쪽은 가늘게 시작하고, 아래 끝은 둥글게 맺는다.
+      const tip=clamp((f-.86)/.14,0,1);
+      const w=k.wet*(.0088+.0026*Math.sin(f*9+k.i*2)+.0022*f)*(1-.65*Math.pow(1-Math.min(1,f*7),2))*Math.sqrt(1-tip*tip*.985);
+      for(let m=0;m<=SIDES;m++){
+        const c=Math.cos(m/SIDES*Math.PI*2)*w,h=Math.sin(m/SIDES*Math.PI*2)*w*.55;
+        a.setXYZ(j*(SIDES+1)+m,p.x+side.x*c+n.x*h,p.y+side.y*c+n.y*h,p.z+side.z*c+n.z*h);
+      }
+    }
+    a.needsUpdate=true;
+  }
+  return {poke,update,draw,clear,get sad(){return sad;},get stare(){return stare;},get hitch(){return hitch;},
+    get busy(){return reply>0||G.time<speaking;},lines:[MINE,BACK]};
+})();
 
 /* 고무 장난감 칼. 칼끝이 얼굴에 닿기 전까지는 진짜 식칼처럼 굴다가, 닿는 순간 휘청 접힌다.
    칼 모양, 시선, 겁먹은 얼굴, 볼이 눌리는 것, 머리가 살짝 밀리는 것만 바꾸고
@@ -18931,7 +19162,7 @@ const softToy = (() => {
       G.lastAct=G.time;s.actor._mutterLeft=Math.max(s.actor._mutterLeft||0,1.4);
       const hit=pick3D(s.cx,s.cy);
       s.inside=!!hit;
-      if(hit && s.free===null)s.spot=hit;
+      if(hit && s.free===null){s.spot=hit;if(s.touched)quarrel.poke();}   // 비비는 중
     }
     return [s.cx,s.cy];
   }
@@ -19025,7 +19256,7 @@ const softToy = (() => {
           else dyn.sig=Math.random()<.5?-1:1;
           dyn.armed=false;dyn.limp=1;dyn.ring=1;
           const onFace=!s.drag || pick3D(x,y);
-          if(onFace){au.contact(x,s.force+chain*.25);nudge(x,y,.8+.4*chain,L);s.spot=s.drag?onFace:s.target;}
+          if(onFace){au.contact(x,s.force+chain*.25);nudge(x,y,.8+.4*chain,L);s.spot=s.drag?onFace:s.target;quarrel.poke();}
           else s.inside=false;
           revealed=true;scared=false;
           GameLocale.text(label, GameLocale.translate('복…').replace('…',''),true);
